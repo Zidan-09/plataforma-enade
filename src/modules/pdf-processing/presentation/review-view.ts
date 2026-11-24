@@ -6,6 +6,7 @@ export type ReviewQuestionVM = {
   page: number;
   method: string;
   alerts: string[];
+  correctLabel: string | null;
 };
 
 export type ReviewImportVM = {
@@ -17,6 +18,7 @@ export type ReviewImportVM = {
   reviewedAt: Date | null;
   pending: ReviewQuestionVM[];
   ignored: ReviewQuestionVM[];
+  answerKey: { total: number; marked: number; missing: number; complete: boolean };
 };
 
 type ExtractedRowLike = {
@@ -28,6 +30,7 @@ type ExtractedRowLike = {
   method: string;
   ignoredReason: string | null;
   alerts: unknown;
+  correctLabel?: string | null;
 };
 
 type ImportLike = {
@@ -77,6 +80,7 @@ export function toReviewViewModel(
       page: row.page,
       method: row.method,
       alerts: toAlerts(row.alerts),
+      correctLabel: row.correctLabel ?? null,
     };
     if (row.ignoredReason) {
       ignored.push(vm);
@@ -84,6 +88,7 @@ export function toReviewViewModel(
       pending.push(vm);
     }
   }
+  const marked = pending.filter((q) => q.correctLabel).length;
   return {
     id: imp.id,
     fileName: imp.originalFileName,
@@ -93,5 +98,11 @@ export function toReviewViewModel(
     reviewedAt: imp.reviewedAt,
     pending,
     ignored,
+    answerKey: {
+      total: pending.length,
+      marked,
+      missing: pending.length - marked,
+      complete: pending.length > 0 && marked === pending.length,
+    },
   };
 }

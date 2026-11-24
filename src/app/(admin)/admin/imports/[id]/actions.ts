@@ -5,9 +5,12 @@ import { assertAdmin } from "@/modules/identity/domain/policies";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { PdfExtractionError } from "@/modules/pdf-processing/domain/extraction-errors";
 import { ExtractedEditError } from "@/modules/pdf-processing/domain/extracted-editing";
+import { AnswerKeyError } from "@/modules/pdf-processing/domain/extracted-answer-key";
 import { updateExtractedQuestion } from "@/modules/pdf-processing/application/use-cases/update-extracted-question";
+import { setExtractedAnswerKey } from "@/modules/pdf-processing/application/use-cases/set-extracted-answer-key";
 import {
   findExtractedById,
+  setExtractedAnswerKey as persistAnswerKey,
   updateExtractedQuestion as persistExtractedEdit,
 } from "@/modules/pdf-processing/infrastructure/extracted-question-repository";
 import { completePdfReview } from "@/modules/pdf-processing/application/use-cases/complete-pdf-review";
@@ -107,6 +110,40 @@ export async function updateExtractedAction(
     );
   } catch (err) {
     if (err instanceof ExtractedEditError) {
+      return { error: err.message, ok: false };
+    }
+    return { error: "Falha temporária. Tente novamente.", ok: false };
+  }
+  revalidatePath(`/admin/imports/${importId}`);
+  return { error: null, ok: true };
+}
+
+/**
+ * Adapter fino (RF06): registra a alternativa correta.
+ */
+export async function setAnswerKeyAction(
+  extractedId: string,
+  importId: string,
+  _prev: ReviewActionState,
+  formData: FormData,
+): Promise<ReviewActionState> {
+  void _prev;
+  const session = await getCurrentSession();
+  try {
+    assertAdmin(session);
+  } catch {
+    return { error: FORBIDDEN_MSG, ok: false };
+  }
+  const label = String(formData.get("correctLabel") ?? "");
+  try {
+    await setExtractedAnswerKey(
+      { findExtractedById, findImportById, setAnswerKey: persistAnswerKey },
+      session,
+      extractedId,
+      label,
+    );
+  } catch (err) {
+    if (err instanceof AnswerKeyError || err instanceof ExtractedEditError) {
       return { error: err.message, ok: false };
     }
     return { error: "Falha temporária. Tente novamente.", ok: false };

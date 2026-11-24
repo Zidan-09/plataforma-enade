@@ -56,6 +56,32 @@ export async function findExtractedById(
 }
 
 /**
+ * RF06: registra a alternativa correta (set substitui; troca liberada).
+ */
+export async function setExtractedAnswerKey(
+  id: string,
+  label: string,
+  client: PrismaClient = prisma,
+): Promise<void> {
+  await client.extractedQuestion.update({
+    where: { id },
+    data: { correctLabel: label },
+  });
+}
+
+/**
+ * Para o PB07/RN01: pendentes sem gabarito em 1 query.
+ */
+export async function countMissingAnswerKey(
+  importId: string,
+  client: PrismaClient = prisma,
+): Promise<number> {
+  return client.extractedQuestion.count({
+    where: { importId, ignoredReason: null, correctLabel: null },
+  });
+}
+
+/**
  * RF05: correção manual do intermediário (nunca do banco oficial).
  */
 export async function updateExtractedQuestion(

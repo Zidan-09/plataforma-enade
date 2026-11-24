@@ -5,6 +5,7 @@ import { listExtractedByImport } from "@/modules/pdf-processing/infrastructure/e
 import { toReviewViewModel } from "@/modules/pdf-processing/presentation/review-view";
 import { FinishReviewButton, ProcessButton } from "./review-actions";
 import { EditExtractedForm } from "./edit-forms";
+import { AnswerKeyForm } from "./answer-key-form";
 
 export default async function ImportDetailPage({
   params,
@@ -43,6 +44,10 @@ export default async function ImportDetailPage({
       ) : null}
 
       <h2>Questões extraídas ({vm.pending.length})</h2>
+      <p>
+        Gabarito: {vm.answerKey.marked} de {vm.answerKey.total} definidas
+        {vm.answerKey.complete ? " (completo)" : " (incompleto)"}
+      </p>
       {vm.pending.length === 0 ? <p>Nenhuma questão extraída.</p> : null}
       <ol>
         {vm.pending.map((q) => (
@@ -60,13 +65,21 @@ export default async function ImportDetailPage({
             </ul>
             {q.alerts.length > 0 ? <p>Alertas: {q.alerts.join(", ")}</p> : null}
             {!vm.reviewedAt ? (
-              <EditExtractedForm
-                extractedId={q.id}
-                importId={vm.id}
-                initialNumber={q.detectedNumber}
-                initialStatement={q.statement}
-                initialAlternatives={q.alternatives}
-              />
+              <>
+                <AnswerKeyForm
+                  extractedId={q.id}
+                  importId={vm.id}
+                  alternatives={q.alternatives}
+                  current={q.correctLabel}
+                />
+                <EditExtractedForm
+                  extractedId={q.id}
+                  importId={vm.id}
+                  initialNumber={q.detectedNumber}
+                  initialStatement={q.statement}
+                  initialAlternatives={q.alternatives}
+                />
+              </>
             ) : null}
           </li>
         ))}

@@ -229,6 +229,9 @@ model ExtractedQuestion {
   reviewStatus         QuestionReviewStatus @default(PENDING)
   ignoredReason        IgnoredReason?
   alerts               Json?
+  // PB06 / RF06: gabarito do intermediário (Opção A). NULL = sem
+  // gabarito; exatamente 0 ou 1 por construção (set substitui).
+  correctLabel         String?
 
   pdfImport PdfImport @relation(fields: [importId], references: [id], onDelete: Cascade)
 
