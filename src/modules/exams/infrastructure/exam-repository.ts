@@ -126,6 +126,80 @@ export async function listExams(client: PrismaClient = prisma) {
   return client.exam.findMany({ orderBy: { createdAt: "desc" } });
 }
 
+export async function findPublishedExamById(
+  id: string,
+  client: PrismaClient = prisma,
+) {
+  return client.exam.findUnique({ where: { id } });
+}
+
+export async function findExamQuestionById(
+  id: string,
+  client: PrismaClient = prisma,
+) {
+  const row = await client.examQuestion.findUnique({
+    where: { id },
+    include: { snapshot: { select: { id: true } } },
+  });
+  if (!row) return null;
+  return { id: row.id, examId: row.examId, snapshotId: row.snapshot?.id ?? null };
+}
+
+export async function alternativeBelongsToSnapshot(
+  alternativeId: string,
+  snapshotId: string,
+  client: PrismaClient = prisma,
+): Promise<boolean> {
+  const count = await client.examSnapshotAlternative.count({
+    where: { id: alternativeId, snapshotId },
+  });
+  return count === 1;
+}
+
+/**
+ * Snapshot para o aluno: enunciado + alternativas SEM isCorrect.
+ */
+export async function loadExamSnapshotForStudent(
+  examId: string,
+  client: PrismaClient = prisma,
+) {
+  const exam = await client.exam.findUnique({
+    where: { id: examId },
+    include: {
+      questions: {
+        orderBy: { position: "asc" },
+        include: {
+          snapshot: {
+            include: {
+              alternatives: {
+                orderBy: { label: "asc" },
+                select: { id: true, label: true, content: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!exam) return null;
+  return {
+    id: exam.id,
+    title: exam.title,
+    questions: exam.questions.flatMap((q) =>
+      q.snapshot
+        ? [
+            {
+              examQuestionId: q.id,
+              position: q.position,
+              statement: q.snapshot.statement,
+              alternatives: q.snapshot.alternatives,
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
 /**
  * RF08/RN02: somente PUBLISHED, mais recentes primeiro. Sem
  * alternativas/gabarito — só contagem para a lista do aluno.

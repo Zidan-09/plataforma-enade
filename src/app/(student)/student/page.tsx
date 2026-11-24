@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { listPublishedExams as queryPublished } from "@/modules/exams/application/queries/list-published-exams";
@@ -17,9 +18,11 @@ export default async function StudentHome() {
       <ul>
         {exams.map((exam) => (
           <li key={exam.id}>
-            {exam.title} ({exam.year}, {exam.course}
-            {exam.area ? `, ${exam.area}` : ""}) — {exam.questionCount}{" "}
-            {exam.questionCount === 1 ? "questão" : "questões"}
+            <Link href={`/student/exams/${exam.id}`}>
+              {exam.title} ({exam.year}, {exam.course}
+              {exam.area ? `, ${exam.area}` : ""}) — {exam.questionCount}{" "}
+              {exam.questionCount === 1 ? "questão" : "questões"}
+            </Link>
           </li>
         ))}
       </ul>
