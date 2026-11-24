@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { UploadForm } from "./form";
@@ -24,7 +25,9 @@ export default async function ImportsPage() {
       <ul>
         {imports.map((imp) => (
           <li key={imp.id}>
-            {imp.originalFileName} — {imp.status}
+            <Link href={`/admin/imports/${imp.id}`}>
+              {imp.originalFileName} — {imp.status}
+            </Link>
             {imp.pageCount != null ? ` — ${imp.pageCount} páginas` : ""}
             {imp.errorMessage ? ` — ${imp.errorMessage}` : ""}
           </li>
