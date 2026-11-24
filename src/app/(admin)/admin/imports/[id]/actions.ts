@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { assertAdmin } from "@/modules/identity/domain/policies";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { PdfExtractionError } from "@/modules/pdf-processing/domain/extraction-errors";
+import { ExtractedEditError } from "@/modules/pdf-processing/domain/extracted-editing";
+import { updateExtractedQuestion } from "@/modules/pdf-processing/application/use-cases/update-extracted-question";
+import {
+  findExtractedById,
+  updateExtractedQuestion as persistExtractedEdit,
+} from "@/modules/pdf-processing/infrastructure/extracted-question-repository";
 import { completePdfReview } from "@/modules/pdf-processing/application/use-cases/complete-pdf-review";
 import {
   readTempPdfBytes,
@@ -55,6 +61,52 @@ export async function processImportAction(
     );
   } catch (err) {
     if (err instanceof PdfExtractionError) {
+      return { error: err.message, ok: false };
+    }
+    return { error: "Falha temporária. Tente novamente.", ok: false };
+  }
+  revalidatePath(`/admin/imports/${importId}`);
+  return { error: null, ok: true };
+}
+
+/**
+ * Adapter fino (RF05): correção manual da questão extraída.
+ * Alternativas chegam como listas paralelas labels[]/contents[].
+ */
+export async function updateExtractedAction(
+  extractedId: string,
+  importId: string,
+  _prev: ReviewActionState,
+  formData: FormData,
+): Promise<ReviewActionState> {
+  void _prev;
+  const session = await getCurrentSession();
+  try {
+    assertAdmin(session);
+  } catch {
+    return { error: FORBIDDEN_MSG, ok: false };
+  }
+  const numberRaw = String(formData.get("number") ?? "").trim();
+  const statement = String(formData.get("statement") ?? "");
+  const labels = formData.getAll("labels").map(String);
+  const contents = formData.getAll("contents").map(String);
+  const alternatives = labels.map((label, i) => ({
+    label,
+    content: contents[i] ?? "",
+  }));
+  try {
+    await updateExtractedQuestion(
+      { findExtractedById, findImportById, updateExtracted: persistExtractedEdit },
+      session,
+      extractedId,
+      {
+        detectedNumber: numberRaw ? Number(numberRaw) : null,
+        statement,
+        alternatives,
+      },
+    );
+  } catch (err) {
+    if (err instanceof ExtractedEditError) {
       return { error: err.message, ok: false };
     }
     return { error: "Falha temporária. Tente novamente.", ok: false };

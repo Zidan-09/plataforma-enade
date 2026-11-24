@@ -4,6 +4,7 @@ import { findImportById } from "@/modules/pdf-processing/infrastructure/pdf-impo
 import { listExtractedByImport } from "@/modules/pdf-processing/infrastructure/extracted-question-repository";
 import { toReviewViewModel } from "@/modules/pdf-processing/presentation/review-view";
 import { FinishReviewButton, ProcessButton } from "./review-actions";
+import { EditExtractedForm } from "./edit-forms";
 
 export default async function ImportDetailPage({
   params,
@@ -58,6 +59,15 @@ export default async function ImportDetailPage({
               ))}
             </ul>
             {q.alerts.length > 0 ? <p>Alertas: {q.alerts.join(", ")}</p> : null}
+            {!vm.reviewedAt ? (
+              <EditExtractedForm
+                extractedId={q.id}
+                importId={vm.id}
+                initialNumber={q.detectedNumber}
+                initialStatement={q.statement}
+                initialAlternatives={q.alternatives}
+              />
+            ) : null}
           </li>
         ))}
       </ol>

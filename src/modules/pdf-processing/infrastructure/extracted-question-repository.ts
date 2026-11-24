@@ -47,3 +47,32 @@ export async function listExtractedByImport(
     orderBy: [{ page: "asc" }, { detectedNumber: "asc" }],
   });
 }
+
+export async function findExtractedById(
+  id: string,
+  client: PrismaClient = prisma,
+) {
+  return client.extractedQuestion.findUnique({ where: { id } });
+}
+
+/**
+ * RF05: correção manual do intermediário (nunca do banco oficial).
+ */
+export async function updateExtractedQuestion(
+  id: string,
+  input: {
+    detectedNumber: number | null;
+    statement: string;
+    alternatives: { label: string; content: string }[];
+  },
+  client: PrismaClient = prisma,
+): Promise<void> {
+  await client.extractedQuestion.update({
+    where: { id },
+    data: {
+      detectedNumber: input.detectedNumber,
+      detectedStatement: input.statement,
+      detectedAlternatives: input.alternatives,
+    },
+  });
+}
