@@ -124,6 +124,8 @@ describe("submitAttempt (PB09 / RN05)", () => {
       countAnswered: async () => answered,
       countExamQuestions: async () => total,
       completeAttempt: async () => true,
+      listScoringPairs: async () => [],
+      persistScore: async () => {},
     };
   }
 

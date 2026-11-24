@@ -13,6 +13,8 @@ import {
   countExamQuestions,
   completeAttempt,
   findAttemptById,
+  listAnswersWithSnapshotKey,
+  persistScoreIfAbsent,
   upsertAnswer,
 } from "@/modules/assessments/infrastructure/attempt-repository";
 import {
@@ -85,7 +87,14 @@ export async function submitAttemptAction(
   }
   try {
     await submitAttempt(
-      { findAttempt: findAttemptById, countAnswered, countExamQuestions, completeAttempt },
+      {
+        findAttempt: findAttemptById,
+        countAnswered,
+        countExamQuestions,
+        completeAttempt,
+        listScoringPairs: listAnswersWithSnapshotKey,
+        persistScore: persistScoreIfAbsent,
+      },
       session,
       attemptId,
     );

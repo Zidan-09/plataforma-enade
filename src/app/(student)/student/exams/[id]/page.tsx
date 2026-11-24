@@ -77,8 +77,10 @@ export default async function StudentExamPage({
       <main>
         <h1>{view.examTitle} — finalizada</h1>
         <p>
-          Você respondeu {view.answeredCount} de {view.total}. O gabarito e o
-          desempenho aparecem aqui conforme liberação (PB11).
+          Você respondeu {view.answeredCount} de {view.total}.
+        </p>
+        <p>
+          <Link href={`/student/exams/${examId}/result`}>Ver gabarito e desempenho</Link>
         </p>
         <p>
           <Link href="/student">Voltar à lista</Link>

@@ -1,5 +1,6 @@
 import { AuthError, AUTH_ERROR_CODES } from "@/modules/identity/domain/errors";
 import { assertAuthenticated, type SessionData } from "@/modules/identity/domain/policies";
+import { calculateScore } from "@/modules/results/domain/correction";
 import {
   AttemptError,
   ATTEMPT_ERROR_CODES,
@@ -16,6 +17,10 @@ export type SubmitAttemptDeps = {
   countAnswered: (attemptId: string) => Promise<number>;
   countExamQuestions: (examId: string) => Promise<number>;
   completeAttempt: (attemptId: string) => Promise<boolean>;
+  listScoringPairs: (attemptId: string) => Promise<
+    { selectedAlternativeId: string | null; correctAlternativeId: string | null }[]
+  >;
+  persistScore: (attemptId: string, score: number) => Promise<void>;
 };
 
 /**
@@ -50,5 +55,9 @@ export async function submitAttempt(
     );
   }
   await deps.completeAttempt(attemptId);
+  // RN05: correção no servidor a partir do snapshot, persistida junto.
+  const pairs = await deps.listScoringPairs(attemptId);
+  const { scorePct } = calculateScore(pairs);
+  await deps.persistScore(attemptId, scorePct);
   return { completed: true };
 }

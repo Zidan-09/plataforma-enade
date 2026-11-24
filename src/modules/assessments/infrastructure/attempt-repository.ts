@@ -47,6 +47,16 @@ export async function findAttemptById(
   return client.attempt.findUnique({ where: { id } });
 }
 
+export async function findAttemptWithScore(
+  examId: string,
+  studentId: string,
+  client: PrismaClient = prisma,
+) {
+  return client.attempt.findUnique({
+    where: { studentId_examId: { studentId, examId } },
+  });
+}
+
 /**
  * RN04: upsert da resposta (responder + alterar antes de finalizar).
  */

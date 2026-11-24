@@ -14,7 +14,9 @@ import {
   countExamQuestions,
   findAttemptById,
   findOrCreateAttempt,
+  listAnswersWithSnapshotKey,
   listAttemptAnswers,
+  persistScoreIfAbsent,
   upsertAnswer,
 } from "@/modules/assessments/infrastructure/attempt-repository";
 import { createExamFull } from "@/modules/exams/infrastructure/exam-repository";
@@ -103,6 +105,8 @@ const submitDeps = {
   countAnswered: (id: string) => countAnswered(id, db),
   countExamQuestions: (id: string) => countExamQuestions(id, db),
   completeAttempt: (id: string) => completeAttempt(id, db),
+  listScoringPairs: (id: string) => listAnswersWithSnapshotKey(id, db),
+  persistScore: (id: string, score: number) => persistScoreIfAbsent(id, score, db),
 };
 const viewDeps = {
   findAttempt: (id: string) => findAttemptById(id, db),
