@@ -86,6 +86,55 @@ export async function listAttemptAnswers(
   return client.attemptAnswer.findMany({ where: { attemptId } });
 }
 
+export type ScoringPair = {
+  examQuestionId: string;
+  selectedAlternativeId: string | null;
+  correctAlternativeId: string | null;
+};
+
+/**
+ * RF10/PB10 (server-only — contém gabarito): pares
+ * {resposta, correta do snapshot} em formato adequado ao cálculo
+ * (PB11). Nunca expor ao cliente.
+ */
+export async function listAnswersWithSnapshotKey(
+  attemptId: string,
+  client: PrismaClient = prisma,
+): Promise<ScoringPair[]> {
+  const answers = await client.attemptAnswer.findMany({
+    where: { attemptId },
+    include: {
+      examQuestion: {
+        include: {
+          snapshot: {
+            include: {
+              alternatives: { select: { id: true, isCorrect: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  return answers.map((a) => ({
+    examQuestionId: a.examQuestionId,
+    selectedAlternativeId: a.selectedAlternativeId,
+    correctAlternativeId:
+      a.examQuestion.snapshot?.alternatives.find((alt) => alt.isCorrect)?.id ?? null,
+  }));
+}
+
+/** Persiste o score uma única vez (backfill se já concluída sem score). */
+export async function persistScoreIfAbsent(
+  attemptId: string,
+  score: number,
+  client: PrismaClient = prisma,
+): Promise<void> {
+  await client.attempt.updateMany({
+    where: { id: attemptId, score: null },
+    data: { score },
+  });
+}
+
 /** RN05: finalização idempotente (condicional ao status). */
 export async function completeAttempt(
   attemptId: string,
