@@ -55,6 +55,14 @@ export async function findExtractedById(
   return client.extractedQuestion.findUnique({ where: { id } });
 }
 
+export async function findExtractedByIds(
+  ids: string[],
+  client: PrismaClient = prisma,
+) {
+  if (ids.length === 0) return [];
+  return client.extractedQuestion.findMany({ where: { id: { in: ids } } });
+}
+
 /**
  * RF06: registra a alternativa correta (set substitui; troca liberada).
  */
