@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
+    "db:test:migrate": "DATABASE_URL=\"$TEST_DATABASE_URL\" prisma migrate deploy",
     "prisma:validate": "prisma validate"
   },
   "dependencies": {

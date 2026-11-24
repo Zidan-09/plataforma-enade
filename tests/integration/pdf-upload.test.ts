@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { cleanDatabase } from "../helpers/clean-db";
 import { existsSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
@@ -33,8 +34,7 @@ beforeAll(async () => {
   db = new PrismaClient({
     adapter: new PrismaPg({ connectionString: testUrl }),
   });
-  await db.session.deleteMany();
-  await db.user.deleteMany();
+  await cleanDatabase(db);
   const admin = await db.user.create({
     data: {
       name: "Admin Upload",

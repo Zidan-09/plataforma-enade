@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { cleanDatabase } from "../helpers/clean-db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -52,8 +53,7 @@ beforeAll(async () => {
   db = new PrismaClient({
     adapter: new PrismaPg({ connectionString: testUrl }),
   });
-  await db.session.deleteMany();
-  await db.user.deleteMany();
+  await cleanDatabase(db);
   const admin = await db.user.create({
     data: {
       name: "Admin Extracao",

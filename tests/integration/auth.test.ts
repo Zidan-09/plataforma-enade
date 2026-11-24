@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { cleanDatabase } from "../helpers/clean-db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -32,17 +33,7 @@ afterAll(async () => {
 });
 
 async function cleanAuth() {
-  await db.session.deleteMany();
-  await db.attemptAnswer.deleteMany();
-  await db.attempt.deleteMany();
-  await db.examSnapshotAlternative.deleteMany();
-  await db.examQuestionSnapshot.deleteMany();
-  await db.examQuestion.deleteMany();
-  await db.alternative.deleteMany();
-  await db.question.deleteMany();
-  await db.exam.deleteMany();
-  await db.userExamCreated.deleteMany();
-  await db.user.deleteMany();
+  await cleanDatabase(db);
 }
 
 describe("PB01 auth integration (PostgreSQL real)", () => {
