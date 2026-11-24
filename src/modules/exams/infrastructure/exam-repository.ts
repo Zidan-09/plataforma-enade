@@ -126,6 +126,39 @@ export async function listExams(client: PrismaClient = prisma) {
   return client.exam.findMany({ orderBy: { createdAt: "desc" } });
 }
 
+/**
+ * RF08/RN02: somente PUBLISHED, mais recentes primeiro. Sem
+ * alternativas/gabarito — só contagem para a lista do aluno.
+ */
+export async function listPublishedExams(
+  client: PrismaClient = prisma,
+): Promise<
+  {
+    id: string;
+    title: string;
+    year: number;
+    course: string;
+    area: string | null;
+    publishedAt: Date | null;
+    questionCount: number;
+  }[]
+> {
+  const rows = await client.exam.findMany({
+    where: { status: "PUBLISHED" },
+    orderBy: { publishedAt: "desc" },
+    include: { _count: { select: { questions: true } } },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    year: r.year,
+    course: r.course,
+    area: r.area,
+    publishedAt: r.publishedAt,
+    questionCount: r._count.questions,
+  }));
+}
+
 /** Transição condicional: 0 linhas = status mudou sob concorrência. */
 export async function transitionExamStatus(
   id: string,
