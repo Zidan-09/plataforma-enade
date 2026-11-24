@@ -57,6 +57,7 @@ model User {
   examsCreated UserExamCreated[] @relation("ExamCreatedBy")
   attempts     Attempt[]
   pdfImports   PdfImport[]
+  sessions     Session[]
 
   @@index([email])
 }
@@ -229,4 +230,17 @@ model ExtractedQuestion {
   pdfImport PdfImport @relation(fields: [importId], references: [id], onDelete: Cascade)
 
   @@index([importId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
