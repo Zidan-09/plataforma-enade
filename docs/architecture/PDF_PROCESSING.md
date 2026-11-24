@@ -22,20 +22,22 @@ versão.
 ## 3. Pipeline
 
 1.  Receber arquivo.
-2.  Validar extensão, MIME real, tamanho e integridade.
-3.  Armazenar o original em object storage.
-4.  Criar registro `PdfImport` com status PENDING.
-5.  Enfileirar/agendar processamento.
-6.  Ler o PDF página por página.
-7.  Avaliar qualidade/quantidade de texto extraído.
-8.  Aplicar extração textual nas páginas adequadas.
-9.  Aplicar OCR somente onde necessário.
-10. Normalizar texto sem perder referência à página e ordem.
-11. Identificar questões, enunciados e alternativas, filtrando questões
+2.  Validar extensão, MIME real, tamanho (máx. 20MB) e integridade
+    (magic bytes `%PDF-`).
+3.  Criar registro `PdfImport` com status PENDING e `contentHash`
+    SHA-256 (sem retenção do binário, conforme ADR-007).
+4.  Guardar o bytes somente em diretório temporário até a revisão.
+5.  Ler o PDF página por página (máx. 1000 páginas).
+6.  Avaliar qualidade/quantidade de texto extraído.
+7.  Aplicar extração textual nas páginas adequadas.
+8.  Aplicar OCR somente onde necessário.
+9.  Normalizar texto sem perder referência à página e ordem.
+10. Identificar questões, enunciados e alternativas, filtrando questões
     com elementos não textuais (ADR-006).
-12. Registrar resultados, alertas e status.
-13. Disponibilizar revisão administrativa.
-14. Após revisão, enviar questões ao fluxo de Questions.
+11. Registrar resultados, alertas e status.
+12. Disponibilizar revisão administrativa.
+13. Após revisão, enviar questões ao fluxo de Questions e **expurgar o
+    binário temporário** (gatilho: conclusão da revisão).
 
 ## 3.1. Filtro de questões não textuais
 
@@ -104,14 +106,14 @@ documentados.
 ## 7. Segurança de arquivos
 
 -   Validar conteúdo real, não confiar apenas no nome/extensão.
--   Definir limite de tamanho e quantidade de páginas.
+-   Limites do MVP: 20MB e 1000 páginas por arquivo.
 -   Rejeitar arquivos corrompidos ou protegidos por senha se não houver
     suporte.
 -   Não executar conteúdo ativo incorporado.
--   Armazenar fora do filesystem efêmero da função.
--   Usar nomes internos aleatórios para objetos.
--   Restringir leitura e download a usuários autorizados.
--   Não expor URL pública permanente de PDFs privados.
+-   Sem retenção do binário (ADR-007): temporário até a revisão, com
+    expurgo garantido na conclusão da revisão; paths derivados do
+    importId, nunca do nome original.
+-   Restringir upload e revisão a ADMIN autenticado no servidor.
 -   Aplicar timeout, limites de memória e proteção contra abuso.
 
 ## 8. Execução assíncrona
@@ -129,9 +131,11 @@ mantendo o restante da aplicação no Next.js.
 
 ## 9. Decisões pendentes
 
--   Provedor de object storage.
--   Mecanismo de fila/execução assíncrona.
--   Limite máximo de arquivo e páginas.
+-   Mecanismo de fila/execução assíncrona (MVP executa na requisição;
+    extrair para worker se estourar limites da Vercel).
 -   Suporte a PDF protegido por senha.
 -   Estratégia de renderização das páginas para OCR.
 -   Conjunto de PDFs de referência para avaliação.
+
+Decisões resolvidas: sem object storage (ADR-007); limites 20MB e
+1000 páginas.

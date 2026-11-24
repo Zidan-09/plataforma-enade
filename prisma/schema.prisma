@@ -198,13 +198,16 @@ model AttemptAnswer {
 model PdfImport {
   id               String          @id @default(cuid())
   originalFileName String
-  storageKey       String          @unique
+  // Sem retenção do binário (ADR-007): guarda-se só o hash para
+  // auditoria/dedup e metadados. O bytes vive em temp até a revisão.
+  contentHash      String?         @unique
   status           PdfImportStatus @default(PENDING)
   errorCode        String?
   errorMessage     String?
   pageCount        Int?
   startedAt        DateTime?
   completedAt      DateTime?
+  reviewedAt       DateTime?
   createdById      String?
   createdAt        DateTime        @default(now())
 

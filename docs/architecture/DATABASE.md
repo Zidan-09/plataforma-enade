@@ -100,13 +100,15 @@ alternativa mutável da questão original.
 
 -   id
 -   originalFileName
--   storageKey
+-   contentHash (único, SHA-256 para auditoria/dedup; sem retenção do
+    binário, conforme ADR-007)
 -   status: PENDING \| PROCESSING \| COMPLETED \| FAILED
 -   errorCode (opcional)
 -   errorMessage sanitizada (opcional)
 -   pageCount (opcional)
 -   startedAt
 -   completedAt
+-   reviewedAt (conclusão da revisão; gatilho do expurgo do temporário)
 -   createdBy
 -   createdAt
 
@@ -179,5 +181,7 @@ registrar:
 -   Se curso/área serão tabelas de domínio ou campos textuais.
 -   Se a plataforma aceitará questões discursivas no futuro.
 -   Política de exclusão/anonimização de usuários.
--   Retenção e exclusão dos PDFs originais.
 -   Se haverá limite de tempo por prova.
+
+Retenção de PDFs resolvida em ADR-007: sem retenção; binário em
+temporário até `reviewedAt`, com expurgo garantido.
