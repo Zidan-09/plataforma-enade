@@ -20,6 +20,7 @@ afterAll(async () => {
 });
 
 async function clean() {
+  await db.session.deleteMany();
   await db.attemptAnswer.deleteMany();
   await db.attempt.deleteMany();
   await db.examSnapshotAlternative.deleteMany();

@@ -11,5 +11,9 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts", "src/**/*.test.ts"],
     testTimeout: 30000,
+    // Integração compartilha o mesmo Postgres de teste com truncate
+    // entre casos: serializa arquivos para evitar corrida entre suites.
+    pool: "forks",
+    fileParallelism: false,
   },
 });
