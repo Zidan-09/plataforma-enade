@@ -50,7 +50,7 @@ export async function uploadPdfAction(
     if (result.duplicate) {
       return { error: "Arquivo já importado anteriormente.", importId: result.importId };
     }
-    redirect(`/admin/imports/${result.importId}`);
+    redirect("/admin/imports");
   } catch (err) {
     if (err instanceof PdfValidationError) {
       return { error: err.message, importId: null };

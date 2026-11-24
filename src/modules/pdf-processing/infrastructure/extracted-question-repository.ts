@@ -1,0 +1,49 @@
+import { prisma } from "@/shared/infrastructure/db";
+import type { PrismaClient } from "@prisma/client";
+
+export type ExtractedRowInput = {
+  detectedNumber: number | null;
+  statement: string;
+  alternatives: { label: string; content: string }[];
+  page: number;
+  method: "TEXT" | "OCR";
+  ignoredReason: "NON_TEXTUAL_CONTENT" | null;
+  alerts: string[];
+};
+
+/**
+ * Persiste o resultado intermediário da extração (RN08: concluído não
+ * equivale a revisado). Apaga linhas anteriores para retry idempotente.
+ */
+export async function replaceExtractedQuestions(
+  importId: string,
+  rows: ExtractedRowInput[],
+  client: PrismaClient = prisma,
+): Promise<number> {
+  await client.extractedQuestion.deleteMany({ where: { importId } });
+  if (rows.length === 0) return 0;
+  await client.extractedQuestion.createMany({
+    data: rows.map((r) => ({
+      importId,
+      detectedNumber: r.detectedNumber,
+      detectedStatement: r.statement || null,
+      detectedAlternatives: r.alternatives,
+      page: r.page,
+      method: r.method,
+      reviewStatus: r.ignoredReason ? "IGNORED" : "PENDING",
+      ignoredReason: r.ignoredReason,
+      alerts: r.alerts,
+    })),
+  });
+  return rows.length;
+}
+
+export async function listExtractedByImport(
+  importId: string,
+  client: PrismaClient = prisma,
+) {
+  return client.extractedQuestion.findMany({
+    where: { importId },
+    orderBy: [{ page: "asc" }, { detectedNumber: "asc" }],
+  });
+}
