@@ -7,6 +7,7 @@ import { FinishReviewButton, ProcessButton } from "./review-actions";
 import { EditExtractedForm } from "./edit-forms";
 import { AnswerKeyForm } from "./answer-key-form";
 import { StatusBadge } from "../../../../_components/status-badge";
+import { AlertChips, worstSeverity } from "../../../../_components/alert-chips";
 
 export default async function ImportDetailPage({
   params,
@@ -61,8 +62,14 @@ export default async function ImportDetailPage({
         <p className="empty">Nenhuma questão extraída.</p>
       ) : null}
       <div className="stack">
-        {vm.pending.map((q, i) => (
-          <article className="q-card" key={q.id}>
+        {vm.pending.map((q, i) => {
+          const severity = worstSeverity(q.alerts);
+          return (
+          <article
+            className={`q-card${severity ? ` has-alert-${severity}` : ""}`}
+            key={q.id}
+          >
+            <AlertChips alerts={q.alerts} />
             <p className="q-statement">
               <strong>
                 {q.detectedNumber != null ? `${q.detectedNumber}. ` : `Questão ${i + 1}. `}
@@ -72,7 +79,6 @@ export default async function ImportDetailPage({
             <p className="q-meta">
               pág. {q.page} · {q.method}
               {q.correctLabel ? ` · correta: ${q.correctLabel}` : " · sem gabarito"}
-              {q.alerts.length > 0 ? ` · Alertas: ${q.alerts.join(", ")}` : ""}
             </p>
             <ul className="stack" style={{ listStyle: "none" }}>
               {q.alternatives.map((a) => (
@@ -107,7 +113,8 @@ export default async function ImportDetailPage({
               </>
             ) : null}
           </article>
-        ))}
+          );
+        })}
       </div>
 
       {vm.ignored.length > 0 ? (
