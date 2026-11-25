@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { runPdfExtraction } from "@/modules/pdf-processing/application/use-cases/run-pdf-extraction";
 import { PdfExtractionError } from "@/modules/pdf-processing/domain/extraction-errors";
-import { parseQuestionsFromPages } from "@/modules/pdf-processing/domain/question-parser";
+import {
+  imageOverlapsQuestion,
+  isRelevantImage,
+  parseQuestionsFromPages,
+  type ImageBox,
+  type ParsedPage,
+} from "@/modules/pdf-processing/domain/question-parser";
 import { extractPdfPages } from "@/modules/pdf-processing/infrastructure/pdf-text-extractor";
 import type { ExtractedRowInput } from "@/modules/pdf-processing/infrastructure/extracted-question-repository";
-import { makeImageOnlyPdf, makeTextPdf } from "../fixtures/pdf-fixtures";
+import {
+  makeImageOnlyPdf,
+  makeTextPdf,
+  makeTextWithFarImagePdf,
+  makeTextWithNearImagePdf,
+} from "../fixtures/pdf-fixtures";
 
 const admin = { userId: "admin-1", role: "ADMIN" as const };
 
@@ -207,6 +218,79 @@ describe("question-parser (PB03)", () => {
   });
 });
 
+describe("atribuição imagem × questão (ADR-008)", () => {
+  const pageWith = (images: ImageBox[] | undefined, ys: number[]): ParsedPage => ({
+    pageNumber: 1,
+    text: ["QUESTÃO 1", "Enunciado?", "A   a", "B   b", "QUESTÃO 2", "Outra?", "A   a", "B   b"].join("\n"),
+    hasImage: (images?.length ?? 0) > 0,
+    images,
+    lines: ["q1", "e1", "a1", "b1", "q2", "e2", "a2", "b2"].map((text, i) => ({ text, y: ys[i] })),
+  });
+
+  it("isRelevantImage ignora filetes e pontos", () => {
+    expect(isRelevantImage({ x: 0, y: 0, width: 200, height: 200 })).toBe(true);
+    expect(isRelevantImage({ x: 0, y: 91, width: 595, height: 2 })).toBe(false);
+    expect(isRelevantImage({ x: 0, y: 0, width: 0, height: 0 })).toBe(false);
+    expect(isRelevantImage({ x: 0, y: 0, width: 10, height: 10 })).toBe(false);
+  });
+
+  it("alerta só a questão sobreposta à figura", () => {
+    const overlapping: ImageBox = { x: 40, y: 640, width: 300, height: 120 };
+    const parsed = parseQuestionsFromPages([pageWith([overlapping], [700, 682, 664, 646, 400, 382, 364, 346])]);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0].alerts).toContain("IMAGE_ON_PAGE");
+    expect(parsed[1].alerts).not.toContain("IMAGE_ON_PAGE");
+  });
+
+  it("figura longe de todas as questões não alerta ninguém", () => {
+    const far: ImageBox = { x: 50, y: 100, width: 200, height: 200 };
+    const parsed = parseQuestionsFromPages([pageWith([far], [700, 682, 664, 646, 600, 582, 564, 546])]);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0].alerts).not.toContain("IMAGE_ON_PAGE");
+    expect(parsed[1].alerts).not.toContain("IMAGE_ON_PAGE");
+  });
+
+  it("figura minúscula sobre o texto não alerta (ornamento)", () => {
+    const tiny: ImageBox = { x: 50, y: 690, width: 5, height: 5 };
+    const parsed = parseQuestionsFromPages([pageWith([tiny], [700, 682, 664, 646, 400, 382, 364, 346])]);
+    expect(parsed.flatMap((q) => q.alerts)).not.toContain("IMAGE_ON_PAGE");
+  });
+
+  it("sem geometria mantém fallback conservador por página", () => {
+    const parsed = parseQuestionsFromPages([
+      { pageNumber: 1, hasImage: true, text: "QUESTÃO 7\nA) x" },
+    ]);
+    expect(parsed[0].alerts).toContain("IMAGE_ON_PAGE");
+  });
+
+  it("questão vazia com figura relevante é não textual; com ornamento não", () => {
+    const big: ImageBox = { x: 0, y: 0, width: 500, height: 500 };
+    const withFigure = parseQuestionsFromPages([
+      { pageNumber: 1, hasImage: true, text: "QUESTÃO 1", images: [big], lines: [{ text: "QUESTÃO 1", y: 700 }] },
+    ]);
+    expect(withFigure).toHaveLength(1);
+    expect(withFigure[0].probablyNonTextual).toBe(true);
+    const tiny: ImageBox = { x: 0, y: 0, width: 5, height: 5 };
+    const withOrnament = parseQuestionsFromPages([
+      { pageNumber: 1, hasImage: true, text: "QUESTÃO 1", images: [tiny], lines: [{ text: "QUESTÃO 1", y: 700 }] },
+    ]);
+    expect(withOrnament).toHaveLength(1);
+    expect(withOrnament[0].probablyNonTextual).toBe(false);
+  });
+
+  it("fim a fim: figura próxima alerta, figura longe não", async () => {
+    const near = await extractPdfPages(await makeTextWithNearImagePdf());
+    const parsedNear = parseQuestionsFromPages(near.pages);
+    expect(parsedNear).toHaveLength(1);
+    expect(parsedNear[0].alerts).toContain("IMAGE_ON_PAGE");
+
+    const far = await extractPdfPages(await makeTextWithFarImagePdf());
+    const parsedFar = parseQuestionsFromPages(far.pages);
+    expect(parsedFar).toHaveLength(1);
+    expect(parsedFar[0].alerts).not.toContain("IMAGE_ON_PAGE");
+  });
+});
+
 describe("pdf-text-extractor (pdfjs real, PB03)", () => {
   it("lê texto e conta páginas de PDF digital", async () => {
     const bytes = await makeTextPdf([
@@ -226,6 +310,20 @@ describe("pdf-text-extractor (pdfjs real, PB03)", () => {
     expect(pages).toHaveLength(1);
     expect(pages[0].hasImage).toBe(true);
     expect(pages[0].text).toBe("");
+  });
+
+  it("expõe caixas de imagem e Y das linhas na geometria real", async () => {
+    const bytes = await makeTextWithFarImagePdf();
+    const { pages } = await extractPdfPages(bytes);
+    expect(pages).toHaveLength(1);
+    expect(pages[0].images).toHaveLength(1);
+    const [box] = pages[0].images ?? [];
+    expect(box.x).toBeCloseTo(50, 0);
+    expect(box.y).toBeCloseTo(100, 0);
+    expect(box.width).toBeCloseTo(200, 0);
+    expect(box.height).toBeCloseTo(200, 0);
+    expect(pages[0].lines?.[0]?.y ?? 0).toBeGreaterThan(600);
+    expect(box).toSatisfy((b) => !imageOverlapsQuestion(b as ImageBox, 640, 700));
   });
 
   it("rejeita bytes que não são PDF", async () => {

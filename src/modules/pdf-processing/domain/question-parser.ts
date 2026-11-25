@@ -13,11 +13,49 @@ export type ParsedQuestion = {
   alerts: string[];
 };
 
+/** Caixa de imagem em pontos, user space do PDF (origem inferior-esquerda). */
+export type ImageBox = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+/** Linha de texto com sua posição vertical (mesma unidade de ImageBox). */
+export type TextLine = {
+  text: string;
+  y: number;
+};
+
 export type ParsedPage = {
   pageNumber: number;
   text: string;
   hasImage: boolean;
+  /** Opcional: geometria para atribuição por questão (extrator real). */
+  images?: ImageBox[];
+  /** Alinhado 1:1 com text.split(/\r?\n/) quando presente. */
+  lines?: TextLine[];
 };
+
+/** Lado mínimo (pt) para uma imagem contar como relevante. */
+export const MIN_IMAGE_SIDE_PT = 15;
+/** Margem vertical (pt) ao testar sobreposição imagem × questão. */
+export const IMAGE_OVERLAP_MARGIN_PT = 24;
+
+/** Verdadeiro quando a imagem tem tamanho de figura (não filete/ornamento). */
+export function isRelevantImage(box: ImageBox): boolean {
+  return box.width >= MIN_IMAGE_SIDE_PT && box.height >= MIN_IMAGE_SIDE_PT;
+}
+
+/** Verdadeiro quando a faixa vertical da questão toca a imagem. */
+export function imageOverlapsQuestion(
+  box: ImageBox,
+  yMin: number,
+  yMax: number,
+  margin = IMAGE_OVERLAP_MARGIN_PT,
+): boolean {
+  return yMin - margin <= box.y + box.height && box.y <= yMax + margin;
+}
 
 // "QUESTÃO 12 ..." / "QUESTAO 12 ..." (ENADE marca as questões assim).
 const QUESTION_PREFIXED = /^\s*QUEST[ÃA]O\s+(\d{1,3})\s*[.)\-–:]?\s*(.*)$/;
@@ -37,7 +75,7 @@ const ALTERNATIVE_START = /^\s*\(?([A-E])\)?\s*[.)\-–:]\s*(.+)\s*$/;
 const ALTERNATIVE_SPACED = /^\s*([A-E])\s{2,}(.+)\s*$/;
 // Seção de percepção do aluno no fim do caderno: não são questões.
 const SURVEY_SENTINEL =
-  /AVALIAÇÃO GLOBAL DA PROVA|QUESTION[ÃA]RIO DE PERCEP[ÇÃA]O/i;
+  /AVALIAÇÃO GLOBAL DA PROVA|QUESTION[ÃA]RIO DE PERCEP[ÇC][ÃA]O/i;
 // Lixo de diagramação: marca d'água, cabeçalhos com marca, código de
 // barras, "Área livre".
 const WATERMARK_RUN = /(ENADE\s?20\d{2}){2,}/;
@@ -78,6 +116,15 @@ function matchQuestionStart(line: string): {
   return null;
 }
 
+type Current = {
+  q: ParsedQuestion;
+  yMin: number;
+  yMax: number;
+  /** Falso quando alguma linha não tem Y (fallback: alerta por página). */
+  yOk: boolean;
+  pages: Set<number>;
+};
+
 /**
  * Parser determinístico (ADR-004): numeração, enunciado e alternativas
  * A–E preservando ordem e página. Heurística v2 calibrada contra PDF
@@ -87,47 +134,90 @@ function matchQuestionStart(line: string): {
  * - blocos "TEXTO N" são apoio e anexados à questão seguinte;
  * - linha numerada dentro de questão ainda sem alternativas é
  *   continuação do enunciado (itens/tabelas/citações), não nova questão.
+ * - ADR-008: IMAGE_ON_PAGE só quando uma imagem relevante se sobrepõe
+ *   à faixa vertical da questão (fallback conservador: por página quando
+ *   sem geometria).
  */
 export function parseQuestionsFromPages(pages: ParsedPage[]): ParsedQuestion[] {
   const questions: ParsedQuestion[] = [];
-  let current: ParsedQuestion | null = null;
-  let currentAlt: ParsedAlternative | null = null;
-  let started = false;
-  let pendingBarePrefix = false;
+  // Estado mutável em objeto (não em `let` capturado): narrowing de
+  // propriedade reseta a cada chamada, evitando o never do TS 5.9 em
+  // releituras após closures que atribuem.
+  const st = {
+    current: null as Current | null,
+    currentAlt: null as ParsedAlternative | null,
+    started: false,
+    pendingBarePrefix: false,
+    inSupport: false,
+  };
   let support: string[] = [];
-  // Linhas após um marcador TEXTO, antes da próxima questão: parte do
-  // bloco de apoio.
-  let inSupport = false;
   const seenNumbers = new Set<number>();
+  const pageByNumber = new Map(pages.map((p) => [p.pageNumber, p]));
 
-  const pushCurrent = () => {
-    if (!current) return;
-    finalizeQuestion(current, seenNumbers);
-    questions.push(current);
-    current = null;
-    currentAlt = null;
+  const markImageAlert = (cur: Current) => {
+    const touched = [...cur.pages]
+      .map((n) => pageByNumber.get(n))
+      .filter((p): p is ParsedPage => !!p);
+    const withGeometry = touched.filter((p) => (p.lines?.length ?? 0) > 0);
+    if (withGeometry.length > 0 && cur.yOk) {
+      const relevant = withGeometry.flatMap((p) => p.images ?? []).filter(isRelevantImage);
+      if (relevant.some((b) => imageOverlapsQuestion(b, cur.yMin, cur.yMax))) {
+        if (!cur.q.alerts.includes("IMAGE_ON_PAGE")) cur.q.alerts.push("IMAGE_ON_PAGE");
+      }
+      return;
+    }
+    // Fallback conservador (ex.: páginas montadas à mão nos testes):
+    // qualquer imagem na página mantém o alerta.
+    if (touched.some((p) => p.hasImage || (p.images?.length ?? 0) > 0)) {
+      if (!cur.q.alerts.includes("IMAGE_ON_PAGE")) cur.q.alerts.push("IMAGE_ON_PAGE");
+    }
   };
 
-  const startQuestion = (
-    number: number | null,
-    rest: string,
-    page: number,
-    hasImage: boolean,
-  ) => {
+  const pushCurrent = () => {
+    if (!st.current) return;
+    markImageAlert(st.current);
+    finalizeQuestion(st.current.q, seenNumbers);
+    // Questões vazias são mantidas: o post-pass marca probablyNonTextual
+    // e o use-case as registra como ignoradas (ADR-006/auditoria).
+    questions.push(st.current.q);
+    st.current = null;
+    st.currentAlt = null;
+  };
+
+  const startQuestion = (number: number | null, rest: string, page: number) => {
     pushCurrent();
-    inSupport = false;
-    started = true;
+    st.inSupport = false;
+    st.started = true;
     const statement = [...support, rest].filter(Boolean).join("\n\n");
     support = [];
-    current = {
-      detectedNumber: number,
-      statement,
-      alternatives: [],
-      page,
-      probablyNonTextual: false,
-      alerts: hasImage ? ["IMAGE_ON_PAGE"] : [],
+    st.current = {
+      q: {
+        detectedNumber: number,
+        statement,
+        alternatives: [],
+        page,
+        probablyNonTextual: false,
+        alerts: [],
+      },
+      yMin: Number.POSITIVE_INFINITY,
+      yMax: Number.NEGATIVE_INFINITY,
+      yOk: true,
+      pages: new Set([page]),
     };
-    currentAlt = null;
+    st.currentAlt = null;
+  };
+
+  const noteY = (page: ParsedPage, lineIndex: number) => {
+    const cur = st.current;
+    if (!cur) return;
+    cur.pages.add(page.pageNumber);
+    const y = page.lines?.[lineIndex]?.y;
+    if (typeof y !== "number" || Number.isNaN(y)) {
+      cur.yOk = false;
+      return;
+    }
+    if (y < cur.yMin) cur.yMin = y;
+    if (y > cur.yMax) cur.yMax = y;
   };
 
   outer: for (const page of pages) {
@@ -135,34 +225,34 @@ export function parseQuestionsFromPages(pages: ParsedPage[]): ParsedQuestion[] {
     // digitalizada/figura — sem o que parsear aqui (OCR trata em outra
     // etapa); apenas ignora a página vazia.
     const lines = page.text.split(/\r?\n/);
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li].trim();
       if (!line) continue;
       if (SURVEY_SENTINEL.test(line)) break outer;
       if (isBoilerplate(line)) continue;
+      if (st.current) noteY(page, li);
 
       const qMatch = matchQuestionStart(line);
       if (qMatch) {
-        pendingBarePrefix = false;
-        startQuestion(qMatch.number, qMatch.rest, page.pageNumber, page.hasImage);
+        st.pendingBarePrefix = false;
+        startQuestion(qMatch.number, qMatch.rest, page.pageNumber);
         continue;
       }
 
       if (QUESTION_PREFIXED_BARE.test(line)) {
-        pendingBarePrefix = true;
+        st.pendingBarePrefix = true;
         continue;
       }
 
-      if (pendingBarePrefix) {
+      if (st.pendingBarePrefix) {
         // Número na linha seguinte a "QUESTÃO", com ou sem pontuação.
         const bareNumber = line.match(/^\s*(\d{1,3})\b\s*(.*)$/);
-        pendingBarePrefix = false;
+        st.pendingBarePrefix = false;
         if (bareNumber) {
           startQuestion(
             Number(bareNumber[1]),
             (bareNumber[2] ?? "").trim().replace(/^[.)\-–:]\s*/, ""),
             page.pageNumber,
-            page.hasImage,
           );
           continue;
         }
@@ -170,69 +260,63 @@ export function parseQuestionsFromPages(pages: ParsedPage[]): ParsedQuestion[] {
 
       const numbered = line.match(QUESTION_NUMBERED);
       if (numbered) {
-        if (!started) {
+        if (!st.started) {
           // Capa/instruções antes da primeira questão: descarta.
           continue;
         }
-        if (current && current.alternatives.length === 0) {
+        const curN = st.current;
+        if (curN && curN.q.alternatives.length === 0) {
           // Item numerado dentro do enunciado (lista, tabela, citação):
           // continuação, não nova questão.
-          current.statement += current.statement ? ` ${line}` : line;
+          curN.q.statement += curN.q.statement ? ` ${line}` : line;
           continue;
         }
         pushCurrent();
-        inSupport = false;
-        started = true;
-        const statement = [...support, (numbered[2] ?? "").trim()].filter(Boolean).join("\n\n");
-        support = [];
-        current = {
-          detectedNumber: Number(numbered[1]),
-          statement,
-          alternatives: [],
-          page: page.pageNumber,
-          probablyNonTextual: false,
-          alerts: page.hasImage ? ["IMAGE_ON_PAGE"] : [],
-        };
-        currentAlt = null;
+        startQuestion(Number(numbered[1]), (numbered[2] ?? "").trim(), page.pageNumber);
         continue;
       }
-      pendingBarePrefix = false;
+      st.pendingBarePrefix = false;
 
       const supportMatch = line.match(SUPPORT_TEXT);
       if (supportMatch) {
-        if (current && current.alternatives.length > 0) {
+        let curS = st.current;
+        if (curS && curS.q.alternatives.length > 0) {
           // Apoio da PRÓXIMA questão após questão completa: fecha a
           // atual para não contaminar a última alternativa.
           pushCurrent();
+          curS = st.current;
         }
-        if (current && !current.statement) {
+        if (curS && !curS.q.statement) {
           // "TEXTO N" abrindo a questão (padrão ENADE: apoio antes do
           // enunciado): anexa ao enunciado em vez de quebrar.
-          current.statement = line;
-        } else if (!current) {
+          curS.q.statement = line;
+        } else if (!curS) {
           support.push(line);
-          inSupport = true;
+          st.inSupport = true;
         } else {
-          current.statement += ` ${line}`;
+          curS.q.statement += ` ${line}`;
         }
         continue;
       }
 
-      const aMatch = current ? matchAlternative(line) : null;
-      if (aMatch && current) {
-        currentAlt = { label: aMatch.label, content: aMatch.content };
-        current.alternatives.push(currentAlt);
+      const curA = st.current;
+      const aMatch = curA ? matchAlternative(line) : null;
+      if (aMatch && curA) {
+        const alt = { label: aMatch.label, content: aMatch.content };
+        curA.q.alternatives.push(alt);
+        st.currentAlt = alt;
         continue;
       }
 
       // Linha de continuação: completa a alternativa ou o enunciado.
       // Texto órfão fora de questão (cabeçalho/rodapé) é descartado,
       // exceto continuação de bloco de apoio.
-      if (currentAlt) {
-        currentAlt.content += ` ${line}`;
-      } else if (current) {
-        current.statement += current.statement ? ` ${line}` : line;
-      } else if (inSupport) {
+      const curC = st.current;
+      if (st.currentAlt) {
+        st.currentAlt.content += ` ${line}`;
+      } else if (curC) {
+        curC.q.statement += curC.q.statement ? ` ${line}` : line;
+      } else if (st.inSupport) {
         support.push(line);
       }
     }
@@ -241,10 +325,13 @@ export function parseQuestionsFromPages(pages: ParsedPage[]): ParsedQuestion[] {
   }
   pushCurrent();
 
-  // Marca questões sem texto em páginas com imagem como não textuais.
+  // Marca questões sem texto em páginas com imagem relevante como não
+  // textuais (fallback: qualquer imagem, como antes).
   for (const q of questions) {
     const page = pages.find((p) => p.pageNumber === q.page);
-    if (page?.hasImage && !q.statement && q.alternatives.length === 0) {
+    if (!page || q.statement || q.alternatives.length > 0) continue;
+    const images = page.images ?? [];
+    if (images.length > 0 ? images.some(isRelevantImage) : page.hasImage) {
       q.probablyNonTextual = true;
     }
   }
