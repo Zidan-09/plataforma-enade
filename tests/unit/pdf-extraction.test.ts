@@ -60,16 +60,142 @@ describe("question-parser (PB03)", () => {
     expect(parsed[1].alternatives).toHaveLength(2);
   });
 
-  it("sinaliza questão incompleta e numeração duplicada", () => {
+  it("ignora instruções numeradas da capa antes da primeira QUESTÃO", () => {
     const parsed = parseQuestionsFromPages([
       {
         pageNumber: 1,
         hasImage: false,
-        text: "1. Sem alternativas\n1. Repetida\nA) só uma",
+        text: [
+          "1. Verifique se você recebeu o CARTÃO-RESPOSTA.",
+          "2. Confira se o caderno contém as questões.",
+          "10. Entregue o material ao chefe de sala.",
+          "QUESTÃO 1",
+          "Enunciado real?",
+          "A) a",
+          "B) b",
+        ].join("\n"),
       },
     ]);
-    expect(parsed[0].alerts).toContain("INCOMPLETE_NO_ALTERNATIVES");
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({ detectedNumber: 1, page: 1 });
+    expect(parsed[0].statement).toContain("Enunciado real");
+  });
+
+  it("anexa blocos TEXTO à questão seguinte em vez de criar questões", () => {
+    const parsed = parseQuestionsFromPages([
+      {
+        pageNumber: 2,
+        hasImage: false,
+        text: [
+          "QUESTÃO 1",
+          "Primeira?",
+          "A) a",
+          "B) b",
+          "TEXTO 1",
+          "Conteúdo de apoio da segunda.",
+          "QUESTÃO 2",
+          "Segunda?",
+          "A) a",
+          "B) b",
+        ].join("\n"),
+      },
+    ]);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[1].statement).toContain("Conteúdo de apoio");
+    expect(parsed[1].statement).toContain("Segunda?");
+    expect(parsed[1].alternatives).toHaveLength(2);
+  });
+
+  it("não quebra questão com item numerado antes das alternativas", () => {
+    const parsed = parseQuestionsFromPages([
+      {
+        pageNumber: 1,
+        hasImage: false,
+        text: [
+          "QUESTÃO 1",
+          "Enunciado com itens:",
+          "1. primeiro item",
+          "2. segundo item",
+          "A) a",
+          "B) b",
+        ].join("\n"),
+      },
+    ]);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].statement).toContain("primeiro item");
+    expect(parsed[0].alternatives).toHaveLength(2);
+  });
+
+  it("sinaliza questão incompleta e numeração duplicada após o início", () => {
+    const parsed = parseQuestionsFromPages([
+      {
+        pageNumber: 1,
+        hasImage: false,
+        text: "QUESTÃO 1\nCom alternativas\nA) só uma\n1. Fragmento órfão\n1. Repetido",
+      },
+    ]);
+    // "1. Repetido" continua o enunciado do fragmento (ainda sem
+    // alternativas) em vez de abrir terceira questão.
+    expect(parsed).toHaveLength(2);
+    expect(parsed[1].alerts).toContain("INCOMPLETE_NO_ALTERNATIVES");
     expect(parsed[1].alerts).toContain("DUPLICATE_NUMBER");
+  });
+
+  it("lê alternativas ENADE com letra + espaços e filtra boilerplate", () => {
+    const parsed = parseQuestionsFromPages([
+      {
+        pageNumber: 2,
+        hasImage: false,
+        text: [
+          "FORMAÇÃO GERAL 2 ENADE2025ENADE2025ENADE2025",
+          "QUESTÃO 01",
+          "Enunciado?",
+          "A   primeira",
+          "B   segunda",
+          "Área livre",
+          "*R180120252*",
+        ].join("\n"),
+      },
+    ]);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].alternatives.map((a) => a.label)).toEqual(["A", "B"]);
+    expect(parsed[0].alternatives[1].content).toBe("segunda");
+  });
+
+  it("encerra no questionário de percepção (avaliação global)", () => {
+    const parsed = parseQuestionsFromPages([
+      {
+        pageNumber: 39,
+        hasImage: false,
+        text: "QUESTÃO 35\nÚltima real?\nA) a\nB) b",
+      },
+      {
+        pageNumber: 40,
+        hasImage: false,
+        text: "AVALIAÇÃO GLOBAL DA PROVA\nQUESTÃO 01\nQuanto tempo?\nA   pouco",
+      },
+    ]);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({ detectedNumber: 35 });
+  });
+
+  it("aceita QUESTÃO com número na linha seguinte e discursiva sem número", () => {
+    const parsed = parseQuestionsFromPages([
+      {
+        pageNumber: 1,
+        hasImage: false,
+        text: "QUESTÃO\n1 Enunciado quebrado?\nA) a\nB) b",
+      },
+      {
+        pageNumber: 2,
+        hasImage: false,
+        text: "QUESTÃO DISCURSIVA\nElabore um texto.",
+      },
+    ]);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]).toMatchObject({ detectedNumber: 1 });
+    expect(parsed[1]).toMatchObject({ detectedNumber: null });
+    expect(parsed[1].statement).toContain("DISCURSIVA");
   });
 
   it("marca questão sem texto em página com imagem como não textual", () => {
