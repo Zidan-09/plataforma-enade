@@ -9,11 +9,13 @@ export function UploadForm() {
   const [state, formAction, pending] = useActionState(uploadPdfAction, initialState);
   return (
     <form action={formAction}>
-      <label htmlFor="file">Arquivo PDF (máx. 20MB)</label>
-      <input id="file" name="file" type="file" accept="application/pdf,.pdf" required />
-      {state.error ? <p role="alert">{state.error}</p> : null}
-      <button type="submit" disabled={pending}>
-        Enviar para extração
+      <label className="field">
+        <span>Arquivo PDF (máx. 20MB)</span>
+        <input id="file" name="file" type="file" accept="application/pdf,.pdf" required />
+      </label>
+      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
+      <button className="btn btn-primary" type="submit" disabled={pending}>
+        {pending ? "Enviando…" : "Enviar para extração"}
       </button>
     </form>
   );

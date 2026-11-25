@@ -40,38 +40,45 @@ export default async function ResultPage({
   }
 
   return (
-    <main>
-      <h1>Resultado</h1>
-      {result === null ? <p role="alert">Resultado indisponível.</p> : null}
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Resultado</h1>
+        </div>
+        <Link className="btn btn-secondary" href={`/student/exams/${examId}`}>
+          Voltar à prova
+        </Link>
+      </div>
+      {result === null ? <p role="alert" className="alert">Resultado indisponível.</p> : null}
       {result?.performance ? (
-        <section>
+        <section className="card" aria-label="Desempenho" style={{ textAlign: "center" }}>
           <h2>Desempenho</h2>
-          <p>
-            {result.performance.correct} de {result.performance.total} corretas —{" "}
-            {result.performance.scorePct}%
+          <p className="score">{result.performance.scorePct}%</p>
+          <p className="meta">
+            {result.performance.correct} de {result.performance.total} corretas
           </p>
         </section>
       ) : (
-        <p>Desempenho não liberado para esta prova.</p>
+        <p className="empty">Desempenho não liberado para esta prova.</p>
       )}
       {result?.answerKey ? (
-        <section>
+        <section aria-label="Gabarito">
           <h2>Gabarito</h2>
-          <ol>
+          <div className="stack">
             {result.answerKey.map((entry) => (
-              <li key={entry.position}>
-                Questão {entry.position}: você marcou {entry.selectedLabel ?? "—"};
-                correta: {entry.correctLabel} {entry.hit ? "(acertou)" : "(errou)"}
-              </li>
+              <div key={entry.position} className={`result-row ${entry.hit ? "hit" : "miss"}`}>
+                <strong>Q{entry.position}</strong>
+                <span>
+                  Você marcou {entry.selectedLabel ?? "—"}; correta: {entry.correctLabel}{" "}
+                  {entry.hit ? "✓" : "✗"}
+                </span>
+              </div>
             ))}
-          </ol>
+          </div>
         </section>
       ) : (
-        <p>Gabarito não liberado para esta prova.</p>
+        <p className="empty">Gabarito não liberado para esta prova.</p>
       )}
-      <p>
-        <Link href={`/student/exams/${examId}`}>Voltar à prova</Link>
-      </p>
-    </main>
+    </>
   );
 }

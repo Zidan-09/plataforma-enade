@@ -6,6 +6,7 @@ import { toReviewViewModel } from "@/modules/pdf-processing/presentation/review-
 import { FinishReviewButton, ProcessButton } from "./review-actions";
 import { EditExtractedForm } from "./edit-forms";
 import { AnswerKeyForm } from "./answer-key-form";
+import { StatusBadge } from "../../../../_components/status-badge";
 
 export default async function ImportDetailPage({
   params,
@@ -28,42 +29,66 @@ export default async function ImportDetailPage({
   const vm = toReviewViewModel(imp, rows);
 
   return (
-    <main>
-      <h1>Revisão da extração</h1>
-      <p>
-        {vm.fileName} — {vm.status}
-        {vm.pageCount != null ? ` — ${vm.pageCount} páginas` : ""}
-      </p>
-      {vm.errorMessage ? <p role="alert">{vm.errorMessage}</p> : null}
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Revisão da extração</h1>
+          <p className="lead">
+            {vm.fileName} · <StatusBadge status={vm.status} />
+            {vm.pageCount != null ? ` · ${vm.pageCount} páginas` : ""}
+          </p>
+        </div>
+        <div className="actions-row">
+          {(vm.status === "PENDING" || vm.status === "FAILED") && !vm.reviewedAt ? (
+            <ProcessButton importId={vm.id} />
+          ) : null}
+          {!vm.reviewedAt && (vm.pending.length > 0 || vm.ignored.length > 0) ? (
+            <FinishReviewButton importId={vm.id} />
+          ) : null}
+        </div>
+      </div>
+
+      {vm.errorMessage ? <p role="alert" className="alert">{vm.errorMessage}</p> : null}
       {vm.reviewedAt ? (
-        <p>Revisão concluída. O PDF temporário foi descartado.</p>
+        <p className="status-ok">Revisão concluída. O PDF temporário foi descartado.</p>
       ) : null}
 
-      {(vm.status === "PENDING" || vm.status === "FAILED") && !vm.reviewedAt ? (
-        <ProcessButton importId={vm.id} />
+      <h2>
+        Questões extraídas ({vm.pending.length}) · Gabarito: {vm.answerKey.marked} de{" "}
+        {vm.answerKey.total} definidas{vm.answerKey.complete ? " (completo)" : " (incompleto)"}
+      </h2>
+      {vm.pending.length === 0 ? (
+        <p className="empty">Nenhuma questão extraída.</p>
       ) : null}
-
-      <h2>Questões extraídas ({vm.pending.length})</h2>
-      <p>
-        Gabarito: {vm.answerKey.marked} de {vm.answerKey.total} definidas
-        {vm.answerKey.complete ? " (completo)" : " (incompleto)"}
-      </p>
-      {vm.pending.length === 0 ? <p>Nenhuma questão extraída.</p> : null}
-      <ol>
-        {vm.pending.map((q) => (
-          <li key={q.id}>
-            <p>
-              {q.detectedNumber != null ? `${q.detectedNumber}. ` : ""}{q.statement}
-              {" "}(pág. {q.page}, {q.method})
+      <div className="stack">
+        {vm.pending.map((q, i) => (
+          <article className="q-card" key={q.id}>
+            <p className="q-statement">
+              <strong>
+                {q.detectedNumber != null ? `${q.detectedNumber}. ` : `Questão ${i + 1}. `}
+              </strong>
+              {q.statement}
             </p>
-            <ul>
+            <p className="q-meta">
+              pág. {q.page} · {q.method}
+              {q.correctLabel ? ` · correta: ${q.correctLabel}` : " · sem gabarito"}
+              {q.alerts.length > 0 ? ` · Alertas: ${q.alerts.join(", ")}` : ""}
+            </p>
+            <ul className="stack" style={{ listStyle: "none" }}>
               {q.alternatives.map((a) => (
-                <li key={a.label}>
-                  {a.label}) {a.content}
+                <li
+                  key={a.label}
+                  className="result-row"
+                  style={
+                    a.label === q.correctLabel
+                      ? { background: "var(--green-soft)", borderColor: "#bbf7d0" }
+                      : undefined
+                  }
+                >
+                  <strong>{a.label})</strong> {a.content}
                 </li>
               ))}
             </ul>
-            {q.alerts.length > 0 ? <p>Alertas: {q.alerts.join(", ")}</p> : null}
             {!vm.reviewedAt ? (
               <>
                 <AnswerKeyForm
@@ -81,27 +106,23 @@ export default async function ImportDetailPage({
                 />
               </>
             ) : null}
-          </li>
+          </article>
         ))}
-      </ol>
+      </div>
 
       {vm.ignored.length > 0 ? (
-        <>
+        <section className="card">
           <h2>Ignoradas — conteúdo não textual ({vm.ignored.length})</h2>
-          <p>Não entram no banco oficial e não podem ser aprovadas.</p>
-          <ul>
+          <p className="meta">Não entram no banco oficial e não podem ser aprovadas.</p>
+          <ul className="meta">
             {vm.ignored.map((q) => (
               <li key={q.id}>
                 Questão {q.detectedNumber ?? "?"} (pág. {q.page})
               </li>
             ))}
           </ul>
-        </>
+        </section>
       ) : null}
-
-      {!vm.reviewedAt && (vm.pending.length > 0 || vm.ignored.length > 0) ? (
-        <FinishReviewButton importId={vm.id} />
-      ) : null}
-    </main>
+    </>
   );
 }

@@ -51,46 +51,62 @@ export default async function QuestionPage({
   const nextPosition = position < view.total ? position + 1 : position;
 
   return (
-    <main>
-      <h1>
-        {view.examTitle} — questão {question.position}/{view.total}
-      </h1>
-      <nav aria-label="Questões">
-        <ol>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>
+            Questão {question.position} de {view.total}
+          </h1>
+          <p className="lead">{view.examTitle}</p>
+        </div>
+        <div className="actions-row">
+          {position > 1 ? (
+            <Link className="btn btn-secondary btn-sm" href={`/student/exams/${examId}/q/${position - 1}`}>
+              ← Anterior
+            </Link>
+          ) : null}
+          {position < view.total ? (
+            <Link className="btn btn-secondary btn-sm" href={`/student/exams/${examId}/q/${position + 1}`}>
+              Próxima →
+            </Link>
+          ) : null}
+        </div>
+      </div>
+      <nav className="card" aria-label="Questões">
+        <ol className="pills">
           {view.questions.map((q) => (
-            <li key={q.examQuestionId}>
-              <Link href={`/student/exams/${examId}/q/${q.position}`}>
+            <li
+              key={q.examQuestionId}
+              className={`pill${q.selectedAlternativeId ? " done" : ""}${q.position === position ? " current" : ""}`}
+            >
+              <Link
+                href={`/student/exams/${examId}/q/${q.position}`}
+                aria-label={`Questão ${q.position}${q.selectedAlternativeId ? " (respondida)" : ""}`}
+                aria-current={q.position === position ? "page" : undefined}
+              >
                 {q.position}
-                {q.selectedAlternativeId ? "*" : ""}
               </Link>
             </li>
           ))}
         </ol>
       </nav>
-      <p>{question.statement}</p>
-      <AnswerForm
-        attemptId={view.attemptId}
-        examQuestionId={question.examQuestionId}
-        examId={examId}
-        nextPosition={nextPosition}
-        alternatives={question.alternatives}
-        selected={question.selectedAlternativeId}
-      />
-      <p>
-        {position > 1 ? (
-          <Link href={`/student/exams/${examId}/q/${position - 1}`}>Anterior</Link>
-        ) : null}{" "}
-        {position < view.total ? (
-          <Link href={`/student/exams/${examId}/q/${position + 1}`}>Próxima</Link>
-        ) : null}{" "}
-        <Link href={`/student/exams/${examId}`}>Visão geral</Link>
-      </p>
+      <article className="q-card">
+        <p className="q-statement">{question.statement}</p>
+        <AnswerForm
+          attemptId={view.attemptId}
+          examQuestionId={question.examQuestionId}
+          examId={examId}
+          nextPosition={nextPosition}
+          alternatives={question.alternatives}
+          selected={question.selectedAlternativeId}
+        />
+      </article>
       <SubmitButton
         attemptId={view.attemptId}
         examId={examId}
         answered={view.answeredCount}
         total={view.total}
       />
-    </main>
+    </>
   );
 }

@@ -14,11 +14,13 @@ function ActionForm({
   action,
   label,
   confirm,
+  danger,
 }: {
   importId: string;
   action: (importId: string, prev: ReviewActionState) => Promise<ReviewActionState>;
   label: string;
   confirm?: string;
+  danger?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action.bind(null, importId), initialState);
   return (
@@ -32,10 +34,10 @@ function ActionForm({
           : undefined
       }
     >
-      {state.error ? <p role="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status">Concluído.</p> : null}
-      <button type="submit" disabled={pending}>
-        {label}
+      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
+      {state.ok ? <p role="status" className="status-ok">Concluído.</p> : null}
+      <button className={`btn ${danger ? "btn-danger" : "btn-primary"}`} type="submit" disabled={pending}>
+        {pending ? "Aguarde…" : label}
       </button>
     </form>
   );
@@ -58,6 +60,7 @@ export function FinishReviewButton({ importId }: { importId: string }) {
       action={finishReviewAction}
       label="Concluir revisão (expurga o PDF)"
       confirm="Concluir a revisão? O PDF temporário será descartado."
+      danger
     />
   );
 }

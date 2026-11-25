@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { UploadForm } from "./form";
 import { getRecentImports } from "./actions";
+import { StatusBadge } from "../../../_components/status-badge";
 
 export default async function ImportsPage() {
   const session = await getCurrentSession();
@@ -14,25 +15,37 @@ export default async function ImportsPage() {
   }
   const imports = await getRecentImports();
   return (
-    <main>
-      <h1>Importar prova (PDF)</h1>
-      <p>
-        O PDF é lido para extração e descartado após a revisão. Nada é
-        guardado em storage permanente.
-      </p>
-      <UploadForm />
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Importar prova (PDF)</h1>
+          <p className="lead">
+            O PDF é lido para extração e descartado após a revisão. Nada é
+            guardado em storage permanente.
+          </p>
+        </div>
+      </div>
+      <section className="card" aria-label="Enviar PDF">
+        <UploadForm />
+      </section>
       <h2>Importações recentes</h2>
-      <ul>
-        {imports.map((imp) => (
-          <li key={imp.id}>
-            <Link href={`/admin/imports/${imp.id}`}>
-              {imp.originalFileName} — {imp.status}
+      {imports.length === 0 ? (
+        <p className="empty">Nenhuma importação ainda. Envie o primeiro PDF acima.</p>
+      ) : (
+        <div className="stack">
+          {imports.map((imp) => (
+            <Link className="card-link" key={imp.id} href={`/admin/imports/${imp.id}`}>
+              <h3>{imp.originalFileName}</h3>
+              <p className="meta">
+                <StatusBadge status={imp.status} />
+                {imp.pageCount != null ? ` · ${imp.pageCount} páginas` : ""}
+                {imp.errorMessage ? ` · ${imp.errorMessage}` : ""}
+              </p>
+              <span className="cta">Abrir revisão →</span>
             </Link>
-            {imp.pageCount != null ? ` — ${imp.pageCount} páginas` : ""}
-            {imp.errorMessage ? ` — ${imp.errorMessage}` : ""}
-          </li>
-        ))}
-      </ul>
-    </main>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

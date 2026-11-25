@@ -49,13 +49,17 @@ export default async function StudentExamPage({
     } catch (err) {
       if (err instanceof AttemptError) {
         return (
-          <main>
-            <h1>Prova indisponível</h1>
-            <p>{err.message}</p>
+          <>
+            <div className="page-head">
+              <div>
+                <h1>Prova indisponível</h1>
+              </div>
+            </div>
+            <p role="alert" className="alert">{err.message}</p>
             <p>
-              <Link href="/student">Voltar à lista</Link>
+              <Link className="btn btn-secondary" href="/student">Voltar à lista</Link>
             </p>
-          </main>
+          </>
         );
       }
       throw err;
@@ -74,49 +78,62 @@ export default async function StudentExamPage({
 
   if (view.status === "COMPLETED") {
     return (
-      <main>
-        <h1>{view.examTitle} — finalizada</h1>
-        <p>
-          Você respondeu {view.answeredCount} de {view.total}.
-        </p>
-        <p>
-          <Link href={`/student/exams/${examId}/result`}>Ver gabarito e desempenho</Link>
-        </p>
-        <p>
-          <Link href="/student">Voltar à lista</Link>
-        </p>
-      </main>
+      <>
+        <div className="page-head">
+          <div>
+            <h1>{view.examTitle}</h1>
+            <p className="lead">Prova finalizada — {view.answeredCount} de {view.total} respondidas.</p>
+          </div>
+        </div>
+        <div className="actions-row">
+          <Link className="btn btn-primary" href={`/student/exams/${examId}/result`}>
+            Ver gabarito e desempenho
+          </Link>
+          <Link className="btn btn-secondary" href="/student">Voltar à lista</Link>
+        </div>
+      </>
     );
   }
 
   const firstOpen = view.questions.find((q) => !q.selectedAlternativeId) ?? view.questions[0];
+  const pct = view.total === 0 ? 0 : Math.round((view.answeredCount / view.total) * 100);
   return (
-    <main>
-      <h1>{view.examTitle}</h1>
-      <p>
-        Respondidas: {view.answeredCount}/{view.total}
-      </p>
-      <ol>
-        {view.questions.map((q) => (
-          <li key={q.examQuestionId}>
-            <Link href={`/student/exams/${examId}/q/${q.position}`}>
-              Questão {q.position}
-              {q.selectedAlternativeId ? " (respondida)" : ""}
-            </Link>
-          </li>
-        ))}
-      </ol>
-      <p>
-        <Link href={`/student/exams/${examId}/q/${firstOpen.position}`}>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>{view.examTitle}</h1>
+          <p className="lead">Respondidas: {view.answeredCount}/{view.total}</p>
+        </div>
+        <Link className="btn btn-primary" href={`/student/exams/${examId}/q/${firstOpen.position}`}>
           {view.answeredCount === 0 ? "Começar" : "Continuar"}
         </Link>
-      </p>
+      </div>
+      <div className="progress" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div style={{ width: `${pct}%` }} />
+      </div>
+      <section className="card" aria-label="Questões da prova">
+        <ol className="pills">
+          {view.questions.map((q) => (
+            <li
+              key={q.examQuestionId}
+              className={`pill${q.selectedAlternativeId ? " done" : ""}`}
+            >
+              <Link
+                href={`/student/exams/${examId}/q/${q.position}`}
+                aria-label={`Questão ${q.position}${q.selectedAlternativeId ? " (respondida)" : ""}`}
+              >
+                {q.position}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
       <SubmitButton
         attemptId={view.attemptId}
         examId={examId}
         answered={view.answeredCount}
         total={view.total}
       />
-    </main>
+    </>
   );
 }

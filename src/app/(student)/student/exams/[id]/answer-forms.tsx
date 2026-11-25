@@ -30,21 +30,25 @@ export function AnswerForm({
   );
   return (
     <form action={formAction}>
-      {alternatives.map((a) => (
-        <label key={a.id}>
-          <input
-            type="radio"
-            name="alternativeId"
-            value={a.id}
-            defaultChecked={a.id === selected}
-            required
-          />
-          {a.label}) {a.content}
-        </label>
-      ))}
-      {state.error ? <p role="alert">{state.error}</p> : null}
-      <button type="submit" disabled={pending}>
-        Salvar e avançar
+      <div className="stack" role="radiogroup" aria-label="Alternativas">
+        {alternatives.map((a) => (
+          <label className="alt-option" key={a.id}>
+            <input
+              type="radio"
+              name="alternativeId"
+              value={a.id}
+              defaultChecked={a.id === selected}
+              required
+            />
+            <span>
+              <span className="alt-label">{a.label})</span> {a.content}
+            </span>
+          </label>
+        ))}
+      </div>
+      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
+      <button className="btn btn-primary" type="submit" disabled={pending}>
+        {pending ? "Salvando…" : "Salvar e avançar"}
       </button>
     </form>
   );
@@ -67,23 +71,29 @@ export function SubmitButton({
   );
   const complete = answered >= total;
   return (
-    <form
-      action={formAction}
-      onSubmit={
-        complete
-          ? (e) => {
-              if (!window.confirm("Finalizar a prova? Não será possível alterar.")) {
-                e.preventDefault();
+    <section className="card" aria-label="Finalizar prova">
+      <form
+        action={formAction}
+        onSubmit={
+          complete
+            ? (e) => {
+                if (!window.confirm("Finalizar a prova? Não será possível alterar.")) {
+                  e.preventDefault();
+                }
               }
-            }
-          : undefined
-      }
-    >
-      {state.error ? <p role="alert">{state.error}</p> : null}
-      <button type="submit" disabled={pending || !complete}>
-        Finalizar prova ({answered}/{total})
-      </button>
-      {!complete ? <p>Faltam {total - answered} respostas.</p> : null}
-    </form>
+            : undefined
+        }
+      >
+        {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
+        <div className="actions-row">
+          <button className="btn btn-danger" type="submit" disabled={pending || !complete}>
+            {pending ? "Finalizando…" : `Finalizar prova (${answered}/${total})`}
+          </button>
+          {!complete ? (
+            <span className="hint">Faltam {total - answered} respostas.</span>
+          ) : null}
+        </div>
+      </form>
+    </section>
   );
 }

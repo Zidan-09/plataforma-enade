@@ -17,11 +17,13 @@ function StatusButton({
   action,
   label,
   confirm,
+  danger,
 }: {
   examId: string;
   action: (examId: string, prev: ExamActionState) => Promise<ExamActionState>;
   label: string;
   confirm?: string;
+  danger?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action.bind(null, examId), initialState);
   return (
@@ -35,9 +37,9 @@ function StatusButton({
           : undefined
       }
     >
-      {state.error ? <p role="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status">Concluído.</p> : null}
-      <button type="submit" disabled={pending}>
+      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
+      {state.ok ? <p role="status" className="status-ok">Concluído.</p> : null}
+      <button className={`btn btn-sm ${danger ? "btn-danger" : "btn-primary"}`} type="submit" disabled={pending}>
         {label}
       </button>
     </form>
@@ -62,6 +64,7 @@ export function ExamStatusButtons({ examId, status }: { examId: string; status: 
           action={unpublishExamAction}
           label="Retirar de disponibilidade"
           confirm="Retirar a prova de disponibilidade?"
+          danger
         />
       ) : null}
     </>
@@ -91,33 +94,33 @@ export function ExamMetadataForm({
   if (!editable) return null;
   return (
     <form action={formAction}>
-      <label>
-        Título
+      <label className="field">
+        <span>Título</span>
         <input name="title" defaultValue={exam.title} required maxLength={200} />
       </label>
-      <label>
-        Ano
+      <label className="field">
+        <span>Ano</span>
         <input name="year" type="number" defaultValue={exam.year} required min={1900} max={2100} />
       </label>
-      <label>
-        Curso
+      <label className="field">
+        <span>Curso</span>
         <input name="course" defaultValue={exam.course} required maxLength={200} />
       </label>
-      <label>
-        Área
+      <label className="field">
+        <span>Área</span>
         <input name="area" defaultValue={exam.area ?? ""} maxLength={200} />
       </label>
-      <label>
+      <label className="check-row">
         <input type="checkbox" name="showAnswerKey" defaultChecked={exam.showAnswerKeyAfterSubmission} />
         Divulgar gabarito após finalização
       </label>
-      <label>
+      <label className="check-row">
         <input type="checkbox" name="showPerformance" defaultChecked={exam.showPerformanceAfterSubmission} />
         Divulgar desempenho após finalização
       </label>
-      {state.error ? <p role="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status">Salvo.</p> : null}
-      <button type="submit" disabled={pending}>
+      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
+      {state.ok ? <p role="status" className="status-ok">Salvo.</p> : null}
+      <button className="btn btn-secondary" type="submit" disabled={pending}>
         Salvar metadados
       </button>
     </form>

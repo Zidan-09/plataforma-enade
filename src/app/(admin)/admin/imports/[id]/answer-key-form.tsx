@@ -25,24 +25,26 @@ export function AnswerKeyForm({
   );
   return (
     <form action={formAction}>
-      <fieldset>
-        <legend>Alternativa correta{current ? ` (atual: ${current})` : ""}</legend>
-        {alternatives.map((a) => (
-          <label key={a.label}>
-            <input
-              type="radio"
-              name="correctLabel"
-              value={a.label}
-              defaultChecked={a.label === current}
-              required
-            />
-            {a.label}
-          </label>
-        ))}
+      <fieldset className="field">
+        <legend className="field-label">Alternativa correta{current ? ` (atual: ${current})` : ""}</legend>
+        <div className="actions-row" role="radiogroup" aria-label="Alternativa correta">
+          {alternatives.map((a) => (
+            <label className="check-row" key={a.label}>
+              <input
+                type="radio"
+                name="correctLabel"
+                value={a.label}
+                defaultChecked={a.label === current}
+                required
+              />
+              {a.label}
+            </label>
+          ))}
+        </div>
       </fieldset>
-      {state.error ? <p role="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status">Gabarito salvo.</p> : null}
-      <button type="submit" disabled={pending}>
+      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
+      {state.ok ? <p role="status" className="status-ok">Gabarito salvo.</p> : null}
+      <button className="btn btn-secondary btn-sm" type="submit" disabled={pending}>
         Salvar gabarito
       </button>
     </form>
