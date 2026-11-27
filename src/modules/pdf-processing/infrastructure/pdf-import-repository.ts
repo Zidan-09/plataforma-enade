@@ -102,6 +102,17 @@ export async function markImportFailed(
   });
 }
 
+/**
+ * Exclui a importação; questões extraídas caem por cascade no banco.
+ * Provas oficiais são cópias independentes e sobrevivem.
+ */
+export async function deleteImportById(
+  id: string,
+  client: PrismaClient = prisma,
+): Promise<void> {
+  await client.pdfImport.delete({ where: { id } });
+}
+
 /** Revisão concluída (PB04/05): registra e libera o expurgo do binário. */
 export async function markImportReviewed(
   id: string,

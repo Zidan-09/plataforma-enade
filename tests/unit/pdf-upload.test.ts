@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { completePdfReview } from "@/modules/pdf-processing/application/use-cases/complete-pdf-review";
 import { requestPdfImport } from "@/modules/pdf-processing/application/use-cases/request-pdf-import";
+import { deletePdfImport } from "@/modules/pdf-processing/application/use-cases/delete-pdf-import";
 import { sha256Hex } from "@/modules/pdf-processing/domain/content-hash";
 import {
   PdfImportNotFoundError,
@@ -192,5 +193,59 @@ describe("complete-pdf-review use-case (expurgo, ADR-007)", () => {
     );
     expect(reviewed).toBe("imp-9");
     expect(calls).toEqual(["imp-9"]);
+  });
+});
+
+describe("deletePdfImport use-case", () => {
+  function deps(overrides: object = {}) {
+    return {
+      findImportById: async () => ({ id: "imp-1", status: "COMPLETED" as const }),
+      deleteTempFile: async (_id: string) => {
+        void _id;
+      },
+      deleteImport: async (_id: string) => {
+        void _id;
+      },
+      ...overrides,
+    };
+  }
+
+  it("blocks STUDENT", async () => {
+    await expect(deletePdfImport(deps(), student, "imp-1")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  it("rejects unknown import", async () => {
+    await expect(
+      deletePdfImport(deps({ findImportById: async () => null }), admin, "missing"),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("blocks while PROCESSING", async () => {
+    await expect(
+      deletePdfImport(
+        deps({ findImportById: async () => ({ id: "imp-1", status: "PROCESSING" as const }) }),
+        admin,
+        "imp-1",
+      ),
+    ).rejects.toMatchObject({ code: "BLOCKED_PROCESSING" });
+  });
+
+  it("deletes temp file and row", async () => {
+    const calls: string[] = [];
+    await deletePdfImport(
+      deps({
+        deleteTempFile: async (id: string) => {
+          calls.push(`tmp:${id}`);
+        },
+        deleteImport: async (id: string) => {
+          calls.push(`row:${id}`);
+        },
+      }),
+      admin,
+      "imp-1",
+    );
+    expect(calls).toEqual(["tmp:imp-1", "row:imp-1"]);
   });
 });

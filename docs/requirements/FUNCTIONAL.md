@@ -22,6 +22,10 @@
     bloqueado após a conclusão da revisão e para questões ignoradas.
 -   **RF06 --- Gabarito:** permitir registrar a alternativa correta e
     impedir publicação quando houver questão sem resposta correta.
+-   **RF06b --- Exclusão (PENDENTE DE REVISÃO HUMANA):** permitir
+    excluir importações (com questões extraídas em cascata) e questões
+    extraídas individuais, com confirmação; bloqueado durante extração
+    em andamento e após a conclusão da revisão da questão.
 
 ## Provas
 
