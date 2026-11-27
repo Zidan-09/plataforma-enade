@@ -15,6 +15,11 @@ import {
   verifyPassword,
 } from "@/modules/identity/infrastructure/password-hasher";
 import { normalizeEmail } from "@/modules/identity/domain/user";
+import {
+  createUser,
+  setUserActive,
+} from "@/modules/identity/infrastructure/user-repository";
+import { revokeUserSessions } from "@/modules/identity/infrastructure/session-store";
 
 const testUrl =
   process.env.TEST_DATABASE_URL ??
@@ -127,5 +132,47 @@ describe("PB01 auth integration (PostgreSQL real)", () => {
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
     await expect(getSessionByToken(token, db)).resolves.toBeNull();
+  });
+});
+
+describe("student lifecycle integration (PostgreSQL real)", () => {
+  it("creates, authenticates, deactivates (revoking sessions) and blocks login", async () => {
+    await cleanAuth();
+    const suffix = Date.now().toString(36);
+    const email = `aluno-ciclo-${suffix}@example.com`;
+
+    const created = await createUser(
+      { name: "Aluno Ciclo", email, passwordHash: await hashPassword("segredo123") },
+      db,
+    );
+    const stored = await db.user.findUnique({ where: { email } });
+    expect(stored?.role).toBe("STUDENT");
+    expect(stored?.active).toBe(true);
+
+    const findByEmail = async (e: string) => {
+      const u = await db.user.findUnique({ where: { email: e } });
+      if (!u) return null;
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        passwordHash: u.passwordHash,
+        role: u.role === "ADMIN" ? ("ADMIN" as const) : ("STUDENT" as const),
+        active: u.active,
+      };
+    };
+    const authed = await authenticateUser(
+      { findByEmail, verifyPassword },
+      { email, password: "segredo123" },
+    );
+    expect(authed.email).toBe(email);
+
+    const { token } = await createSession(created.id, db);
+    await setUserActive(created.id, false, db);
+    await revokeUserSessions(created.id, db);
+    await expect(getSessionByToken(token, db)).resolves.toBeNull();
+    await expect(
+      authenticateUser({ findByEmail, verifyPassword }, { email, password: "segredo123" }),
+    ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
   });
 });

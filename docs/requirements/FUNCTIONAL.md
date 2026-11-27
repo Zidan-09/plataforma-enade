@@ -4,6 +4,10 @@
 
 -   **RF01 --- Autenticação:** autenticar administradores e alunos com
     credenciais individuais e controlar acesso conforme perfil.
+-   **RF01b --- Cadastro de alunos (PENDENTE DE REVISÃO HUMANA):**
+    permitir ao administrador cadastrar alunos (nome, e-mail, senha
+    inicial), editar nome/senha e ativar/desativar; somente perfil
+    STUDENT, sem auto-cadastro e sem alteração de senha pelo aluno.
 
 ## Importação e questões
 

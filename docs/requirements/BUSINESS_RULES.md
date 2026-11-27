@@ -1,5 +1,13 @@
 # Regras de Negócio
 
+## RN00 --- Conta de aluno (PENDENTE DE REVISÃO HUMANA)
+
+Somente administradores criam e gerenciam contas de aluno, sempre com
+perfil STUDENT. Conta desativada não autentica (mensagem genérica, sem
+vazar o motivo) e tem as sessões revogadas; o histórico (tentativas e
+respostas) é preservado. Não há auto-cadastro nem alteração de senha
+pelo próprio aluno nesta versão.
+
 ## RN01 --- Liberação de prova
 
 Uma prova só pode ser publicada após revisão administrativa e quando
