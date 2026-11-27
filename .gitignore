@@ -24,6 +24,9 @@
 .DS_Store
 *.pem
 
+# PDFs reais de trabalho (grandes, fora do versionamento)
+pdfs_test/
+
 # debug
 npm-debug.log*
 yarn-debug.log*

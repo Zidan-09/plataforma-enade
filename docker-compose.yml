@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: enade-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: enade
       POSTGRES_PASSWORD: enade
@@ -19,6 +20,7 @@ services:
   postgres-test:
     image: postgres:16-alpine
     container_name: enade-postgres-test
+    restart: unless-stopped
     environment:
       POSTGRES_USER: enade
       POSTGRES_PASSWORD: enade

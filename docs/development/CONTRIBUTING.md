@@ -1,5 +1,13 @@
 # Guia de Contribuição
 
+## 0. Ambiente local
+
+-   Suba os bancos antes de `dev`/`test`: `npm run db:up`
+    (dev em `:5434`, teste em `:5433`).
+-   Os serviços têm `restart: unless-stopped`: o Docker os relança
+    sozinho após reboot/sleep. Se o P1001 voltar, rode `npm run db:up`
+    de novo e confira `docker ps`.
+
 ## 1. Antes de começar
 
 -   Consulte esta documentação.
