@@ -63,6 +63,7 @@ describe("PB01 auth integration (PostgreSQL real)", () => {
             email: u.email,
             passwordHash: u.passwordHash,
             role: u.role === "ADMIN" ? "ADMIN" : "STUDENT",
+            active: u.active,
           };
         },
         verifyPassword,

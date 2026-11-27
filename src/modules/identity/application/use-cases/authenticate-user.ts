@@ -23,6 +23,10 @@ export async function authenticateUser(
   if (!stored) {
     throw new AuthError(AUTH_ERROR_CODES.INVALID_CREDENTIALS);
   }
+  // Conta desativada: mesma mensagem genérica (não revela o motivo).
+  if (!stored.active) {
+    throw new AuthError(AUTH_ERROR_CODES.INVALID_CREDENTIALS);
+  }
   const ok = await deps.verifyPassword(stored.passwordHash, input.password);
   if (!ok) {
     throw new AuthError(AUTH_ERROR_CODES.INVALID_CREDENTIALS);

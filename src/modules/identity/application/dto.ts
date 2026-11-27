@@ -11,6 +11,7 @@ export type StoredUser = {
   email: string;
   passwordHash: string;
   role: Role;
+  active: boolean;
 };
 
 export type LoginResult = {

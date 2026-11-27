@@ -23,7 +23,8 @@ describe("identity domain + authenticate use-case (PB01)", () => {
           name: "Admin",
           email: "admin@example.com",
           passwordHash: "HASH",
-          role: "ADMIN",
+          role: "ADMIN" as const,
+          active: true,
         }),
         verifyPassword: async (h, p) => h === "HASH" && p === "segredo123",
       },
@@ -59,11 +60,31 @@ describe("identity domain + authenticate use-case (PB01)", () => {
             name: "A",
             email: "a@example.com",
             passwordHash: "HASH",
-            role: "STUDENT",
+            role: "STUDENT" as const,
+            active: true,
           }),
           verifyPassword: async () => false,
         },
         { email: "a@example.com", password: "errada123" },
+      ),
+    ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
+  });
+
+  it("rejects deactivated accounts with the same generic error", async () => {
+    await expect(
+      authenticateUser(
+        {
+          findByEmail: async () => ({
+            id: "u1",
+            name: "A",
+            email: "a@example.com",
+            passwordHash: "HASH",
+            role: "STUDENT" as const,
+            active: false,
+          }),
+          verifyPassword: async () => true,
+        },
+        { email: "a@example.com", password: "certa1234" },
       ),
     ).rejects.toMatchObject({ code: "INVALID_CREDENTIALS" });
   });

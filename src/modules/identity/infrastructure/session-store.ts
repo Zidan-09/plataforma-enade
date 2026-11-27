@@ -77,3 +77,14 @@ export async function destroySession(
     // Logout idempotente: sessão ausente não é erro para o usuário.
   }
 }
+
+/**
+ * Revoga todas as sessões do usuário (ex.: desativação de aluno).
+ * Ausência de sessões não é erro.
+ */
+export async function revokeUserSessions(
+  userId: string,
+  client: PrismaClient = prisma,
+): Promise<void> {
+  await client.session.deleteMany({ where: { userId } });
+}
