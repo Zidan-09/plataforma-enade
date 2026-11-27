@@ -78,6 +78,16 @@ export async function setExtractedAnswerKey(
 }
 
 /**
+ * RF05b: remoção definitiva de questão extraída na revisão.
+ */
+export async function deleteExtractedById(
+  id: string,
+  client: PrismaClient = prisma,
+): Promise<void> {
+  await client.extractedQuestion.delete({ where: { id } });
+}
+
+/**
  * Para o PB07/RN01: pendentes sem gabarito em 1 query.
  */
 export async function countMissingAnswerKey(

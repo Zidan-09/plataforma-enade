@@ -3,7 +3,7 @@ import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { findImportById } from "@/modules/pdf-processing/infrastructure/pdf-import-repository";
 import { listExtractedByImport } from "@/modules/pdf-processing/infrastructure/extracted-question-repository";
 import { toReviewViewModel } from "@/modules/pdf-processing/presentation/review-view";
-import { FinishReviewButton, ProcessButton } from "./review-actions";
+import { DeleteQuestionButton, FinishReviewButton, ProcessButton } from "./review-actions";
 import { EditExtractedForm } from "./edit-forms";
 import { AnswerKeyForm } from "./answer-key-form";
 import { StatusBadge } from "../../../../_components/status-badge";
@@ -97,6 +97,12 @@ export default async function ImportDetailPage({
             </ul>
             {!vm.reviewedAt ? (
               <>
+                <DeleteQuestionButton
+                  extractedId={q.id}
+                  importId={vm.id}
+                  questionLabel={q.detectedNumber != null ? String(q.detectedNumber) : `Questão ${i + 1}`}
+                  statementExcerpt={q.statement.length > 140 ? `${q.statement.slice(0, 140)}…` : q.statement}
+                />
                 <AnswerKeyForm
                   extractedId={q.id}
                   importId={vm.id}

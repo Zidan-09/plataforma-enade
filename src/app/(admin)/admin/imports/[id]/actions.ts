@@ -8,7 +8,10 @@ import { ExtractedEditError } from "@/modules/pdf-processing/domain/extracted-ed
 import { AnswerKeyError } from "@/modules/pdf-processing/domain/extracted-answer-key";
 import { updateExtractedQuestion } from "@/modules/pdf-processing/application/use-cases/update-extracted-question";
 import { setExtractedAnswerKey } from "@/modules/pdf-processing/application/use-cases/set-extracted-answer-key";
+import { deleteExtractedQuestion } from "@/modules/pdf-processing/application/use-cases/delete-extracted-question";
+import { ExtractedDeletionError } from "@/modules/pdf-processing/domain/extracted-deletion";
 import {
+  deleteExtractedById,
   findExtractedById,
   setExtractedAnswerKey as persistAnswerKey,
   updateExtractedQuestion as persistExtractedEdit,
@@ -144,6 +147,39 @@ export async function setAnswerKeyAction(
     );
   } catch (err) {
     if (err instanceof AnswerKeyError || err instanceof ExtractedEditError) {
+      return { error: err.message, ok: false };
+    }
+    return { error: "Falha temporária. Tente novamente.", ok: false };
+  }
+  revalidatePath(`/admin/imports/${importId}`);
+  return { error: null, ok: true };
+}
+
+/**
+ * Adapter fino (RF05b): exclui questão extraída na revisão.
+ * redirect/revalidate ficam fora do try (NEXT_REDIRECT não é erro).
+ */
+export async function deleteExtractedAction(
+  extractedId: string,
+  importId: string,
+  _prev: ReviewActionState,
+): Promise<ReviewActionState> {
+  void _prev;
+  const session = await getCurrentSession();
+  try {
+    assertAdmin(session);
+  } catch {
+    return { error: FORBIDDEN_MSG, ok: false };
+  }
+  try {
+    await deleteExtractedQuestion(
+      { findExtractedById, findImportById, deleteExtracted: deleteExtractedById },
+      session,
+      extractedId,
+      importId,
+    );
+  } catch (err) {
+    if (err instanceof ExtractedDeletionError) {
       return { error: err.message, ok: false };
     }
     return { error: "Falha temporária. Tente novamente.", ok: false };

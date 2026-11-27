@@ -5,6 +5,8 @@ import {
   validateExtractedEdit,
 } from "@/modules/pdf-processing/domain/extracted-editing";
 import { updateExtractedQuestion } from "@/modules/pdf-processing/application/use-cases/update-extracted-question";
+import { deleteExtractedQuestion } from "@/modules/pdf-processing/application/use-cases/delete-extracted-question";
+import { EXTRACTED_DELETION_ERROR_CODES } from "@/modules/pdf-processing/domain/extracted-deletion";
 
 const admin = { userId: "admin-1", role: "ADMIN" as const };
 const student = { userId: "stu-1", role: "STUDENT" as const };
@@ -135,5 +137,84 @@ describe("updateExtractedQuestion use-case (PB05)", () => {
       },
     );
     expect(saved).toEqual([{ label: "B", content: "texto" }]);
+  });
+});
+
+describe("deleteExtractedQuestion use-case (RF05b)", () => {
+  function deps(overrides: object = {}) {
+    return {
+      findExtractedById: async () => ({
+        id: "ex-1",
+        importId: "imp-1",
+        ignoredReason: null as string | null,
+      }),
+      findImportById: async () => ({ id: "imp-1", reviewedAt: null as Date | null }),
+      deleteExtracted: async (_id: string) => {
+        void _id;
+      },
+      ...overrides,
+    };
+  }
+
+  it("blocks STUDENT", async () => {
+    await expect(deleteExtractedQuestion(deps(), student, "ex-1", "imp-1")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  it("rejects unknown question", async () => {
+    await expect(
+      deleteExtractedQuestion(
+        deps({ findExtractedById: async () => null }),
+        admin,
+        "missing",
+        "imp-1",
+      ),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("rejects question from another import", async () => {
+    await expect(
+      deleteExtractedQuestion(deps(), admin, "ex-1", "imp-2"),
+    ).rejects.toMatchObject({ code: EXTRACTED_DELETION_ERROR_CODES.IMPORT_MISMATCH });
+  });
+
+  it("blocks IGNORED questions", async () => {
+    await expect(
+      deleteExtractedQuestion(
+        deps({
+          findExtractedById: async () => ({
+            id: "ex-1",
+            importId: "imp-1",
+            ignoredReason: "NON_TEXTUAL_CONTENT",
+          }),
+        }),
+        admin,
+        "ex-1",
+        "imp-1",
+      ),
+    ).rejects.toMatchObject({ code: "BLOCKED_IGNORED" });
+  });
+
+  it("blocks already reviewed imports", async () => {
+    await expect(
+      deleteExtractedQuestion(
+        deps({ findImportById: async () => ({ id: "imp-1", reviewedAt: new Date() }) }),
+        admin,
+        "ex-1",
+        "imp-1",
+      ),
+    ).rejects.toMatchObject({ code: "BLOCKED_REVIEWED" });
+  });
+
+  it("deletes the requested row", async () => {
+    let deleted: string | null = null;
+    await deleteExtractedQuestion(
+      deps({ deleteExtracted: async (id: string) => { deleted = id; } }),
+      admin,
+      "ex-1",
+      "imp-1",
+    );
+    expect(deleted).toBe("ex-1");
   });
 });

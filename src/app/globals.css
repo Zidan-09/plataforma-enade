@@ -240,6 +240,34 @@ a:hover {
   color: var(--primary);
 }
 
+.card-row {
+  position: relative;
+  padding-right: 64px;
+}
+
+.card-link-plain {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.card-link-plain:hover {
+  text-decoration: none;
+}
+
+.card-link-plain h3 {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.card-link-plain .cta {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--primary);
+}
+
 /* ---------- badges ---------- */
 
 .badge {
@@ -519,6 +547,45 @@ textarea {
 .q-meta {
   font-size: 13px;
   color: var(--ink-faint);
+}
+
+.q-card {
+  position: relative;
+  /* Reserva fixa para o botão X absoluto: nenhum conteúdo passa por baixo. */
+  padding-right: 64px;
+}
+
+.q-delete {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 36px;
+  padding: 6px 10px;
+}
+
+/* ---------- modal (<dialog> nativo) ---------- */
+
+.modal {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 12px 48px rgb(22 33 58 / 0.25);
+  padding: 28px;
+  max-width: min(480px, calc(100vw - 48px));
+  color: var(--ink);
+}
+
+.modal::backdrop {
+  background: rgb(22 33 58 / 0.5);
+}
+
+.modal h2 {
+  font-size: 20px;
+  margin-bottom: 8px;
+}
+
+.modal p {
+  margin-bottom: 10px;
+  line-height: 1.55;
 }
 
 /* ---------- alertas de revisão ---------- */

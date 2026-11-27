@@ -17,6 +17,9 @@
     revisão administrativa.
 -   **RF05 --- Edição:** permitir corrigir numeração, enunciado e
     alternativas, além de incluir ou excluir alternativas.
+-   **RF05b --- Exclusão (PENDENTE DE REVISÃO HUMANA):** permitir
+    excluir questões extraídas durante a revisão, com modal de aviso;
+    bloqueado após a conclusão da revisão e para questões ignoradas.
 -   **RF06 --- Gabarito:** permitir registrar a alternativa correta e
     impedir publicação quando houver questão sem resposta correta.
 
