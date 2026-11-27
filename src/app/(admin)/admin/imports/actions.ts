@@ -35,8 +35,11 @@ export async function uploadPdfAction(
     return { error: "Selecione um arquivo PDF.", importId: null };
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
+  // redirect() lança NEXT_REDIRECT e jamais pode ficar dentro do
+  // try/catch abaixo, senão o sucesso vira "Falha temporária".
+  let result;
   try {
-    const result = await requestPdfImport(
+    result = await requestPdfImport(
       { createPendingImport, findImportByHash, saveTempPdf },
       session,
       session.userId,
@@ -47,10 +50,6 @@ export async function uploadPdfAction(
         bytes,
       },
     );
-    if (result.duplicate) {
-      return { error: "Arquivo já importado anteriormente.", importId: result.importId };
-    }
-    redirect("/admin/imports");
   } catch (err) {
     if (err instanceof PdfValidationError) {
       return { error: err.message, importId: null };
@@ -60,6 +59,10 @@ export async function uploadPdfAction(
     }
     return { error: "Falha temporária. Tente novamente.", importId: null };
   }
+  if (result.duplicate) {
+    return { error: "Arquivo já importado anteriormente.", importId: result.importId };
+  }
+  redirect("/admin/imports");
 }
 
 export async function getRecentImports() {
