@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  // pdfjs-dist monta seu worker importando pdf.worker.mjs ao lado do
+  // próprio módulo; fora do bundle (require nativo) o arquivo existe em
+  // node_modules, dentro de .next/dev ele nunca é emitido (falso
+  // CORRUPTED no botão de extração).
+  serverExternalPackages: ["pdfjs-dist"],
   experimental: {
     // Alinha o parser de Server Actions ao contrato de domínio
     // PDF_MAX_BYTES = 20MB (pdf-validation.ts): uploads maiores que

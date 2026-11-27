@@ -31,7 +31,8 @@ export async function extractPdfPages(bytes: Uint8Array): Promise<ExtractedPdf> 
       data: bytes,
       verbosity: 0,
     }) as unknown as typeof loadingTask;
-  } catch {
+  } catch (err) {
+    console.error("[pdf-text-extractor] getDocument setup falhou", err);
     throw new PdfExtractionError(
       PDF_EXTRACTION_ERROR_CODES.CORRUPTED,
       "não foi possível abrir o PDF",
@@ -42,7 +43,8 @@ export async function extractPdfPages(bytes: Uint8Array): Promise<ExtractedPdf> 
     let pdf: PdfDocumentLike;
     try {
       pdf = await loadingTask.promise;
-    } catch {
+    } catch (err) {
+      console.error("[pdf-text-extractor] getDocument promise rejeitou", err);
       throw new PdfExtractionError(
         PDF_EXTRACTION_ERROR_CODES.CORRUPTED,
         "não foi possível abrir o PDF",
