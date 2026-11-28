@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { LoginForm } from "./form";
 
+// Lê a sessão para redirecionar logados: sem prerender.
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage() {
   const session = await getCurrentSession();
   if (session) {
