@@ -43,8 +43,21 @@ export default async function ImportDetailPage({
           {(vm.status === "PENDING" || vm.status === "FAILED") && !vm.reviewedAt ? (
             <ProcessButton importId={vm.id} />
           ) : null}
-          {!vm.reviewedAt && (vm.pending.length > 0 || vm.ignored.length > 0) ? (
+          {!vm.reviewedAt &&
+          (vm.pending.length > 0 || vm.ignored.length > 0) &&
+          vm.answerKey.missingRequired === 0 ? (
             <FinishReviewButton importId={vm.id} />
+          ) : null}
+          {!vm.reviewedAt && vm.answerKey.missingRequired > 0 ? (
+            <button
+              className="btn btn-secondary"
+              type="button"
+              disabled
+              title="Marque o gabarito de todas as questões com alternativas antes de concluir"
+            >
+              Concluir revisão ({vm.answerKey.missingRequired} gabarito
+              {vm.answerKey.missingRequired === 1 ? "" : "s"} faltando)
+            </button>
           ) : null}
         </div>
       </div>
@@ -53,11 +66,39 @@ export default async function ImportDetailPage({
       {vm.reviewedAt ? (
         <p className="status-ok">Revisão concluída. O PDF temporário foi descartado.</p>
       ) : null}
+      {!vm.reviewedAt && vm.answerKey.missingRequired > 0 ? (
+        <p role="alert" className="alert">
+          Faltam {vm.answerKey.missingRequired} gabarito
+          {vm.answerKey.missingRequired === 1 ? "" : "s"}: abra cada questão
+          abaixo, escolha a alternativa correta e clique em{" "}
+          <strong>“Salvar gabarito”</strong>.
+        </p>
+      ) : null}
 
       <h2>
         Questões extraídas ({vm.pending.length}) · Gabarito: {vm.answerKey.marked} de{" "}
         {vm.answerKey.total} definidas{vm.answerKey.complete ? " (completo)" : " (incompleto)"}
       </h2>
+      {!vm.reviewedAt && vm.pending.length > 0 ? (
+        <div
+          className="progress"
+          role="progressbar"
+          aria-valuenow={vm.answerKey.marked}
+          aria-valuemin={0}
+          aria-valuemax={vm.answerKey.total}
+          aria-label="Progresso do gabarito"
+        >
+          <div
+            style={{
+              width: `${
+                vm.answerKey.total === 0
+                  ? 0
+                  : Math.round((vm.answerKey.marked / vm.answerKey.total) * 100)
+              }%`,
+            }}
+          />
+        </div>
+      ) : null}
       {vm.pending.length === 0 ? (
         <p className="empty">Nenhuma questão extraída.</p>
       ) : null}
@@ -78,7 +119,13 @@ export default async function ImportDetailPage({
             </p>
             <p className="q-meta">
               pág. {q.page} · {q.method}
-              {q.correctLabel ? ` · correta: ${q.correctLabel}` : " · sem gabarito"}
+              {q.correctLabel ? (
+                <> · correta: {q.correctLabel}</>
+              ) : (
+                <>
+                  {" "}· <span className="badge badge-failed">sem gabarito</span>
+                </>
+              )}
             </p>
             <ul className="stack" style={{ listStyle: "none" }}>
               {q.alternatives.map((a) => (

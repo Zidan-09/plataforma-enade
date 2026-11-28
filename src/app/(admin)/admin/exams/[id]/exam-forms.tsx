@@ -55,7 +55,7 @@ export function ExamStatusButtons({ examId, status }: { examId: string; status: 
       {status === "REVIEW" ? (
         <>
           <StatusButton examId={examId} action={publishExamAction} label="Publicar prova" />
-          <StatusButton examId={examId} action={returnExamAction} label="Devolver para DRAFT" />
+          <StatusButton examId={examId} action={returnExamAction} label="Devolver para rascunho" />
         </>
       ) : null}
       {status === "PUBLISHED" ? (

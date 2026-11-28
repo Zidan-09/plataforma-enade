@@ -18,7 +18,14 @@ export type ReviewImportVM = {
   reviewedAt: Date | null;
   pending: ReviewQuestionVM[];
   ignored: ReviewQuestionVM[];
-  answerKey: { total: number; marked: number; missing: number; complete: boolean };
+  answerKey: {
+    total: number;
+    marked: number;
+    missing: number;
+    complete: boolean;
+    /** Pendentes com alternativas e sem gabarito (discursiva não conta). */
+    missingRequired: number;
+  };
 };
 
 type ExtractedRowLike = {
@@ -89,6 +96,9 @@ export function toReviewViewModel(
     }
   }
   const marked = pending.filter((q) => q.correctLabel).length;
+  const missingRequired = pending.filter(
+    (q) => q.alternatives.length > 0 && !q.correctLabel,
+  ).length;
   return {
     id: imp.id,
     fileName: imp.originalFileName,
@@ -103,6 +113,7 @@ export function toReviewViewModel(
       marked,
       missing: pending.length - marked,
       complete: pending.length > 0 && marked === pending.length,
+      missingRequired,
     },
   };
 }

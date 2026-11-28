@@ -84,6 +84,46 @@ describe("toReviewViewModel (PB04 / RF04)", () => {
     expect(vm.pending[0].alerts).toEqual([]);
   });
 
+  it("conta gabaritos faltantes excluindo discursiva sem alternativas", () => {
+    const vm = toReviewViewModel(imp, [
+      {
+        id: "q1",
+        detectedNumber: 1,
+        detectedStatement: "Com gabarito?",
+        detectedAlternatives: [{ label: "A", content: "a" }],
+        page: 1,
+        method: "TEXT",
+        ignoredReason: null,
+        alerts: [],
+        correctLabel: "A",
+      },
+      {
+        id: "q2",
+        detectedNumber: 2,
+        detectedStatement: "Sem gabarito?",
+        detectedAlternatives: [{ label: "A", content: "a" }],
+        page: 1,
+        method: "TEXT",
+        ignoredReason: null,
+        alerts: [],
+        correctLabel: null,
+      },
+      {
+        id: "qd",
+        detectedNumber: null,
+        detectedStatement: "Discursiva",
+        detectedAlternatives: [],
+        page: 2,
+        method: "TEXT",
+        ignoredReason: null,
+        alerts: [],
+        correctLabel: null,
+      },
+    ]);
+    expect(vm.answerKey).toMatchObject({ total: 3, marked: 1 });
+    expect(vm.answerKey.missingRequired).toBe(1);
+  });
+
   it("expõe metadados do import sem dados internos", () => {
     const vm = toReviewViewModel(
       { ...imp, errorMessage: "arquivo inválido", reviewedAt: new Date(0) },

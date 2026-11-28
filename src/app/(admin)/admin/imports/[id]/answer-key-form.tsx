@@ -24,9 +24,18 @@ export function AnswerKeyForm({
     initialState,
   );
   return (
-    <form action={formAction}>
+    <form action={formAction} className={current ? undefined : "answer-key-pending"}>
       <fieldset className="field">
-        <legend className="field-label">Alternativa correta{current ? ` (atual: ${current})` : ""}</legend>
+        <legend className="field-label">
+          {current ? (
+            <>Alternativa correta (atual: {current})</>
+          ) : (
+            <>
+              <span className="badge badge-failed">Pendente</span> Escolha a alternativa
+              correta e salve
+            </>
+          )}
+        </legend>
         <div className="actions-row" role="radiogroup" aria-label="Alternativa correta">
           {alternatives.map((a) => (
             <label className="check-row" key={a.label}>
@@ -44,8 +53,12 @@ export function AnswerKeyForm({
       </fieldset>
       {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
       {state.ok ? <p role="status" className="status-ok">Gabarito salvo.</p> : null}
-      <button className="btn btn-secondary btn-sm" type="submit" disabled={pending}>
-        Salvar gabarito
+      <button
+        className={`btn ${current ? "btn-secondary btn-sm" : "btn-primary"}`}
+        type="submit"
+        disabled={pending}
+      >
+        {pending ? "Salvando…" : "Salvar gabarito"}
       </button>
     </form>
   );

@@ -58,6 +58,39 @@ a:hover {
   text-decoration: underline;
 }
 
+/* Quebra strings longas sem espaço (URLs, slugs, hashes) em qualquer
+   container de texto — principal causa de vazamento no mobile. */
+p,
+li,
+h1,
+h2,
+h3,
+span,
+legend,
+label,
+a {
+  overflow-wrap: anywhere;
+}
+
+/* Filhos de flex precisam de min-width 0 para poder encolher e quebrar. */
+.alt-option > *,
+.result-row > *,
+.check-row > *,
+.actions-row > *,
+.card-link-plain > *,
+.q-card > * {
+  min-width: 0;
+}
+
+/* Mídia futura (figuras de questão): nunca estoura o cartão. */
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+  height: auto;
+}
+
 /* ---------- layout ---------- */
 
 .container {
@@ -139,6 +172,11 @@ a:hover {
   font-weight: 500;
   padding: 8px 12px;
   border-radius: 8px;
+}
+
+.app-nav a {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .app-nav a:hover {
@@ -566,11 +604,18 @@ textarea {
 /* ---------- modal (<dialog> nativo) ---------- */
 
 .modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: min(480px, calc(100vw - 48px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow: 0 12px 48px rgb(22 33 58 / 0.25);
   padding: 28px;
-  max-width: min(480px, calc(100vw - 48px));
   color: var(--ink);
 }
 
@@ -650,6 +695,15 @@ textarea {
   font-size: 11px;
   font-weight: 500;
   opacity: 0.75;
+}
+
+/* ---------- gabarito pendente (destaque) ---------- */
+
+.answer-key-pending {
+  border: 2px solid var(--amber);
+  background: var(--amber-soft);
+  border-radius: 10px;
+  padding: 12px 14px;
 }
 
 .alt-option {

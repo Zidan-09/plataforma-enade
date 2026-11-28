@@ -146,7 +146,13 @@ describe("summarizeCompleteness + view model (PB06)", () => {
         },
       ],
     );
-    expect(vm.answerKey).toEqual({ total: 2, marked: 1, missing: 1, complete: false });
+    expect(vm.answerKey).toEqual({
+      total: 2,
+      marked: 1,
+      missing: 1,
+      complete: false,
+      missingRequired: 1,
+    });
     expect(vm.pending[0].correctLabel).toBe("A");
     expect(vm.pending[1].correctLabel).toBeNull();
   });

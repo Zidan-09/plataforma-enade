@@ -57,7 +57,7 @@ export function CreateExamForm({
       ))}
       {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
       <button className="btn btn-primary" type="submit" disabled={pending}>
-        {pending ? "Cadastrando…" : `Cadastrar prova (DRAFT) · ${questions.length} questões`}
+        {pending ? "Cadastrando…" : `Cadastrar prova (rascunho) · ${questions.length} questões`}
       </button>
     </form>
   );
