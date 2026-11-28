@@ -7,7 +7,7 @@ export type CreateExamInput = {
   area?: string;
   showAnswerKeyAfterSubmission: boolean;
   showPerformanceAfterSubmission: boolean;
-  /** Seleção manual: ids das extraídas (mesmo import, com gabarito). */
+  /** Seleção manual: ids das extraídas (um ou mais imports, com gabarito). */
   extractedIds: string[];
 };
 

@@ -48,7 +48,11 @@ const createDeps = {
   ) => createExamFull(input, db),
 };
 
-async function seedImportWithKeyed(tag: string, keyed: boolean[]) {
+async function seedImportWithKeyed(
+  tag: string,
+  keyed: boolean[],
+  overrides: { status?: "COMPLETED" | "PENDING"; createdAt?: Date } = {},
+) {
   const admin = await db.user.create({
     data: {
       name: "Admin",
@@ -62,8 +66,9 @@ async function seedImportWithKeyed(tag: string, keyed: boolean[]) {
     data: {
       originalFileName: `${tag}.pdf`,
       contentHash: `exam-${tag}-${Date.now().toString(36)}`,
-      status: "COMPLETED",
+      status: overrides.status ?? "COMPLETED",
       createdById: admin.id,
+      ...(overrides.createdAt ? { createdAt: overrides.createdAt } : {}),
     },
   });
   const rows = [];
@@ -157,6 +162,65 @@ describe("PB07 exams integration (PostgreSQL real)", () => {
         extractedIds: rows.map((r) => r.id),
       }),
     ).rejects.toMatchObject({ code: "INVALID_ALTERNATIVES" });
+  });
+
+  it("monta prova de vários imports agrupados por import e número", async () => {
+    const a = await seedImportWithKeyed("multi-a", [true, true], {
+      createdAt: new Date("2024-01-01T00:00:00Z"),
+    });
+    const b = await seedImportWithKeyed("multi-b", [true], {
+      createdAt: new Date("2024-06-01T00:00:00Z"),
+    });
+    // Ordem embaralhada de propósito: a final deve ser A(1,2), B(1).
+    const created = await createExamFromSelection(createDeps, session(), adminId, {
+      title: "Multi",
+      year: 2024,
+      course: "C",
+      showAnswerKeyAfterSubmission: false,
+      showPerformanceAfterSubmission: false,
+      extractedIds: [b.rows[0].id, a.rows[1].id, a.rows[0].id],
+    });
+    const loaded = await loadExamForPublish(created.id, db);
+    expect(loaded?.questions.map((q) => q.snapshot?.statement)).toEqual([
+      "Q1?",
+      "Q2?",
+      "Q1?",
+    ]);
+    expect(loaded?.questions.map((q) => q.position)).toEqual([1, 2, 3]);
+  });
+
+  it("rejeita mix com import não concluído", async () => {
+    const okImp = await seedImportWithKeyed("multi-ok", [true]);
+    const pendingImp = await seedImportWithKeyed("multi-pend", [true], { status: "PENDING" });
+    await expect(
+      createExamFromSelection(createDeps, session(), adminId, {
+        title: "T",
+        year: 2024,
+        course: "C",
+        showAnswerKeyAfterSubmission: false,
+        showPerformanceAfterSubmission: false,
+        extractedIds: [okImp.rows[0].id, pendingImp.rows[0].id],
+      }),
+    ).rejects.toMatchObject({ code: "NO_QUESTIONS" });
+  });
+
+  it("rejeita ignorada em qualquer um dos imports", async () => {
+    const a = await seedImportWithKeyed("multi-ign-a", [true]);
+    const b = await seedImportWithKeyed("multi-ign-b", [true]);
+    await db.extractedQuestion.update({
+      where: { id: b.rows[0].id },
+      data: { ignoredReason: "NON_TEXTUAL_CONTENT" },
+    });
+    await expect(
+      createExamFromSelection(createDeps, session(), adminId, {
+        title: "T",
+        year: 2024,
+        course: "C",
+        showAnswerKeyAfterSubmission: false,
+        showPerformanceAfterSubmission: false,
+        extractedIds: [a.rows[0].id, b.rows[0].id],
+      }),
+    ).rejects.toMatchObject({ code: "NO_QUESTIONS" });
   });
 
   it("publicar 2x, editar publicada e STUDENT são bloqueados; retirar funciona", async () => {

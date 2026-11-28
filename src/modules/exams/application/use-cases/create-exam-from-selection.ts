@@ -15,7 +15,11 @@ export type CreateExamDeps = {
       detectedAlternatives: unknown;
     }[]
   >;
-  findImportById: (id: string) => Promise<{ id: string; status: string } | null>;
+  findImportById: (id: string) => Promise<{
+    id: string;
+    status: string;
+    createdAt: Date;
+  } | null>;
   createExamFull: (input: {
     title: string;
     year: number;
@@ -44,9 +48,10 @@ function toAlternatives(value: unknown): { label: string; content: string }[] {
 }
 
 /**
- * RF07: cria prova DRAFT a partir de seleção manual de extraídas do
- * MESMO import (COMPLETED, PENDING e com gabarito). Promoção e
- * snapshots em 1 transação (repositório).
+ * RF07: cria prova DRAFT a partir de seleção manual de extraídas de um
+ * ou mais imports (todos COMPLETED e com gabarito). Promoção e
+ * snapshots em 1 transação (repositório). Ordem final: blocos por
+ * import (criação antiga→recente), número crescente dentro do bloco.
  */
 export async function createExamFromSelection(
   deps: CreateExamDeps,
@@ -70,13 +75,14 @@ export async function createExamFromSelection(
   if (rows.length !== input.extractedIds.length) {
     throw new ExamError(EXAM_ERROR_CODES.NO_QUESTIONS, "questão selecionada não encontrada");
   }
-  const importIds = new Set(rows.map((r) => r.importId));
-  if (importIds.size !== 1) {
-    throw new ExamError(EXAM_ERROR_CODES.NO_QUESTIONS, "questões devem vir do mesmo import");
-  }
-  const imp = await deps.findImportById([...importIds][0]);
-  if (!imp || imp.status !== "COMPLETED") {
-    throw new ExamError(EXAM_ERROR_CODES.NO_QUESTIONS, "import ainda não concluído");
+  const importIds = [...new Set(rows.map((r) => r.importId))];
+  const imports = [];
+  for (const importId of importIds) {
+    const imp = await deps.findImportById(importId);
+    if (!imp || imp.status !== "COMPLETED") {
+      throw new ExamError(EXAM_ERROR_CODES.NO_QUESTIONS, "import ainda não concluído");
+    }
+    imports.push(imp);
   }
   for (const row of rows) {
     if (row.ignoredReason) {
@@ -90,10 +96,22 @@ export async function createExamFromSelection(
     }
   }
 
-  // Ordem = seleção do ADMIN (posição = índice).
-  const ordered = [...rows].sort(
-    (a, b) => input.extractedIds.indexOf(a.id) - input.extractedIds.indexOf(b.id),
-  );
+  // Ordem = blocos por import (criação antiga→recente), número crescente
+  // no bloco (nulas por último). Determinística e coberta por teste.
+  imports.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const byImport = new Map(imports.map((imp) => [imp.id, [] as typeof rows]));
+  for (const row of rows) {
+    byImport.get(row.importId)?.push(row);
+  }
+  const byNumber = (a: { detectedNumber: number | null }, b: { detectedNumber: number | null }) => {
+    if (a.detectedNumber == null) return 1;
+    if (b.detectedNumber == null) return -1;
+    return a.detectedNumber - b.detectedNumber;
+  };
+  for (const list of byImport.values()) {
+    list.sort(byNumber);
+  }
+  const ordered = imports.flatMap((imp) => byImport.get(imp.id) ?? []);
   return deps.createExamFull({
     title: input.title,
     year: input.year,

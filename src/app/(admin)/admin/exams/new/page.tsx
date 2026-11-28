@@ -8,7 +8,7 @@ import { CreateExamForm } from "./form";
 export default async function NewExamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ importId?: string }>;
+  searchParams: Promise<{ importId?: string | string[] }>;
 }) {
   const session = await getCurrentSession();
   if (!session) {
@@ -18,8 +18,9 @@ export default async function NewExamPage({
     redirect("/student");
   }
   const { importId } = await searchParams;
+  const importIds = (Array.isArray(importId) ? importId : importId ? [importId] : []).filter(Boolean);
 
-  if (!importId) {
+  if (importIds.length === 0) {
     const imports = await listRecentImports(20);
     const completed = imports.filter((i) => i.status === "COMPLETED");
     return (
@@ -27,48 +28,94 @@ export default async function NewExamPage({
         <div className="page-head">
           <div>
             <h1>Cadastrar prova</h1>
-            <p className="lead">Escolha um import com revisão concluída.</p>
+            <p className="lead">
+              Marque um ou mais imports com revisão concluída. As questões
+              entram agrupadas por import.
+            </p>
           </div>
         </div>
         {completed.length === 0 ? (
           <p className="empty">Nenhum import concluído.</p>
         ) : (
-          <div className="stack">
-            {completed.map((imp) => (
-              <Link className="card-link" key={imp.id} href={`/admin/exams/new?importId=${imp.id}`}>
-                <h3>{imp.originalFileName}</h3>
-                <span className="cta">Usar este import →</span>
-              </Link>
-            ))}
-          </div>
+          <form method="GET">
+            <div className="stack">
+              {completed.map((imp) => (
+                <label className="check-row" key={imp.id}>
+                  <input type="checkbox" name="importId" value={imp.id} />
+                  <span>{imp.originalFileName}</span>
+                </label>
+              ))}
+            </div>
+            <button className="btn btn-primary" type="submit" style={{ marginTop: 12 }}>
+              Continuar com selecionados
+            </button>
+          </form>
         )}
       </>
     );
   }
 
-  const rows = await listExtractedByImport(importId);
-  const eligible = rows.filter((r) => !r.ignoredReason && r.correctLabel);
+  const allImports = await listRecentImports(100);
+  const toAlternatives = (value: unknown): { label: string; content: string }[] => {
+    if (!Array.isArray(value)) return [];
+    return value
+      .filter(
+        (a): a is { label: string; content: string } =>
+          typeof a === "object" &&
+          a !== null &&
+          typeof (a as { label: unknown }).label === "string" &&
+          typeof (a as { content: unknown }).content === "string",
+      )
+      .map((a) => ({ label: a.label, content: a.content }));
+  };
+  const groups: {
+    importId: string;
+    fileName: string;
+    questions: {
+      id: string;
+      detectedNumber: number | null;
+      statement: string;
+      correctLabel: string | null;
+      alternatives: { label: string; content: string }[];
+    }[];
+  }[] = [];
+  for (const iid of importIds) {
+    const imp = allImports.find((i) => i.id === iid && i.status === "COMPLETED");
+    if (!imp) continue;
+    const rows = await listExtractedByImport(iid);
+    const eligible = rows.filter((r) => !r.ignoredReason && r.correctLabel);
+    groups.push({
+      importId: iid,
+      fileName: imp.originalFileName,
+      questions: eligible.map((r) => ({
+        id: r.id,
+        detectedNumber: r.detectedNumber,
+        statement: r.detectedStatement ?? "",
+        correctLabel: r.correctLabel,
+        alternatives: toAlternatives(r.detectedAlternatives),
+      })),
+    });
+  }
+  const total = groups.reduce((n, g) => n + g.questions.length, 0);
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Cadastrar prova</h1>
-          <p className="lead">Somente questões revisadas e com gabarito entram na prova.</p>
+          <p className="lead">
+            Somente questões revisadas e com gabarito entram na prova.
+            Desmarque as que devem ficar de fora.
+          </p>
         </div>
+        <Link className="btn btn-secondary" href="/admin/exams/new">
+          Trocar imports
+        </Link>
       </div>
-      {eligible.length === 0 ? (
-        <p className="empty">Nenhuma questão com gabarito neste import.</p>
+      {total === 0 ? (
+        <p className="empty">Nenhuma questão com gabarito nestes imports.</p>
       ) : (
         <section className="card">
-          <CreateExamForm
-            importId={importId}
-            questions={eligible.map((r) => ({
-              id: r.id,
-              detectedNumber: r.detectedNumber,
-              statement: r.detectedStatement ?? "",
-              correctLabel: r.correctLabel,
-            }))}
-          />
+          <CreateExamForm groups={groups} />
         </section>
       )}
     </>
