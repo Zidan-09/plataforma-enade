@@ -2,10 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  // Sem cacheComponents/partialPrefetching: nenhum "use cache" no código
-  // (app 100% dinâmica por sessão); as flags experimentais proibiam o
-  // `dynamic = "force-dynamic"` das rotas autenticadas e o
-  // partialPrefetching exige cacheComponents.
+  cacheComponents: true,
+  partialPrefetching: true,
   reactCompiler: true,
   // pdfjs-dist monta seu worker importando pdf.worker.mjs ao lado do
   // próprio módulo; fora do bundle (require nativo) o arquivo existe em
