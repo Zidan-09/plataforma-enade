@@ -4,6 +4,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <>
       <AppHeader
+        homeHref="/admin"
         nav={[
           { href: "/admin", label: "Início" },
           { href: "/admin/imports", label: "Importações" },
@@ -11,7 +12,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { href: "/admin/students", label: "Alunos" },
         ]}
       />
-      <div className="container">{children}</div>
+      <main className="container" id="conteudo" tabIndex={-1}>
+        {children}
+      </main>
     </>
   );
 }

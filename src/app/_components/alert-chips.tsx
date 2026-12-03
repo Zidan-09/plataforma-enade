@@ -24,9 +24,9 @@ const ALERT_DICT: Record<string, { severity: Severity; label: string; hint: stri
 };
 
 const SEVERITY_ICON: Record<Severity, string> = {
-  error: "⛔",
-  warning: "⚠",
-  info: "ℹ",
+  error: "✕",
+  warning: "!",
+  info: "i",
 };
 
 export function alertInfo(code: string): { severity: Severity; label: string; hint: string } {

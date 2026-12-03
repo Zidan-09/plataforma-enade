@@ -13,7 +13,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Plataforma ENADE",
+  title: {
+    default: "Plataforma ENADE",
+    template: "%s · Plataforma ENADE",
+  },
   description: "Provas do ENADE para treino: importação, revisão e aplicação.",
 };
 

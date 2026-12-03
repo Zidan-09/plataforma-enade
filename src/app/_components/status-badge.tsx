@@ -10,5 +10,10 @@ const LABELS: Record<string, string> = {
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge badge-${status.toLowerCase()}`}>{LABELS[status] ?? status}</span>;
+  const normalized = status.toLowerCase().replace(/[^a-z-]/g, "");
+  return (
+    <span className={`badge badge-${normalized}`}>
+      <span aria-hidden="true">●</span> {LABELS[status] ?? status}
+    </span>
+  );
 }
