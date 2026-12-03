@@ -57,8 +57,15 @@ export function AnswerKeyForm({
         className={`btn ${current ? "btn-secondary btn-sm" : "btn-primary"}`}
         type="submit"
         disabled={pending}
+        aria-busy={pending}
       >
-        {pending ? "Salvando…" : "Salvar gabarito"}
+        {pending ? (
+          <>
+            <span className="spinner" aria-hidden="true" /> Salvando…
+          </>
+        ) : (
+          "Salvar gabarito"
+        )}
       </button>
     </form>
   );

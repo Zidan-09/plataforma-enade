@@ -1,63 +1,23 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
-import {
-  deleteExtractedAction,
-  finishReviewAction,
-  processImportAction,
-  type ReviewActionState,
-} from "./actions";
-
-const initialState: ReviewActionState = { error: null, ok: false };
-
-function ActionForm({
-  importId,
-  action,
-  label,
-  confirm,
-  danger,
-}: {
-  importId: string;
-  action: (importId: string, prev: ReviewActionState) => Promise<ReviewActionState>;
-  label: string;
-  confirm?: string;
-  danger?: boolean;
-}) {
-  const [state, formAction, pending] = useActionState(action.bind(null, importId), initialState);
-  return (
-    <form
-      action={formAction}
-      onSubmit={
-        confirm
-          ? (e) => {
-              if (!window.confirm(confirm)) e.preventDefault();
-            }
-          : undefined
-      }
-    >
-      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status" className="status-ok">Concluído.</p> : null}
-      <button className={`btn ${danger ? "btn-danger" : "btn-primary"}`} type="submit" disabled={pending}>
-        {pending ? "Aguarde…" : label}
-      </button>
-    </form>
-  );
-}
+import { ActionForm, ConfirmAction } from "../../../../_components/action-controls";
+import { Icon } from "../../../../_components/icons";
+import { deleteExtractedAction, finishReviewAction, processImportAction } from "./actions";
 
 export function ProcessButton({ importId }: { importId: string }) {
   return (
     <ActionForm
-      importId={importId}
-      action={processImportAction}
+      action={processImportAction.bind(null, importId)}
       label="Processar extração"
+      pendingLabel="Processando…"
+      successMessage="Extração concluída."
     />
   );
 }
 
 /**
- * RF05b: botão X por questão com modal de aviso (<dialog> nativo).
- * A confirmação exclui de forma irreversível; o revalidate remove o
- * cartão da lista.
+ * RF05b: exclusão de questão extraída, com confirmação. Irreversível;
+ * a questão sai da revisão e não entra em provas.
  */
 export function DeleteQuestionButton({
   extractedId,
@@ -70,65 +30,45 @@ export function DeleteQuestionButton({
   questionLabel: string;
   statementExcerpt: string;
 }) {
-  const [state, formAction, pending] = useActionState(
-    deleteExtractedAction.bind(null, extractedId, importId),
-    initialState,
-  );
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (state.ok) dialogRef.current?.close();
-  }, [state.ok]);
-
   return (
-    <>
-      <button
-        className="btn btn-danger btn-sm q-delete"
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        aria-label={`Excluir questão ${questionLabel}`}
-        title="Excluir questão"
-      >
-        <span aria-hidden="true">✕</span>
-      </button>
-      <dialog ref={dialogRef} className="modal" aria-labelledby="delete-title">
-        <form action={formAction}>
-          <h2 id="delete-title">Excluir questão {questionLabel}?</h2>
-          <p className="lead">{statementExcerpt}</p>
+    <ConfirmAction
+      action={deleteExtractedAction.bind(null, extractedId, importId)}
+      trigger={<Icon name="x" size={16} />}
+      triggerClassName="btn btn-ghost-danger btn-icon q-delete"
+      triggerAriaLabel={`Excluir questão ${questionLabel}`}
+      title={`Excluir questão ${questionLabel}?`}
+      description={
+        <>
+          <p>{statementExcerpt}</p>
           <p>
-            <strong>Esta ação não pode ser desfeita.</strong> A questão some
-            da revisão e não entra na prova.
+            <strong>Esta ação não pode ser desfeita.</strong> A questão some da
+            revisão e não entra na prova.
           </p>
-          {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
-          <div className="actions-row">
-            <button
-              className="btn btn-danger"
-              type="submit"
-              disabled={pending}
-            >
-              {pending ? "Excluindo…" : "Excluir definitivamente"}
-            </button>
-            <button
-              className="btn btn-secondary"
-              type="button"
-              onClick={() => dialogRef.current?.close()}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      </dialog>
-    </>
+        </>
+      }
+      confirmLabel="Excluir definitivamente"
+    />
   );
 }
 
+/**
+ * Conclui a revisão e descarta o PDF temporário (ação com efeito
+ * irreversível sobre o arquivo, por isso exige confirmação).
+ */
 export function FinishReviewButton({ importId }: { importId: string }) {
   return (
-    <ActionForm
-      importId={importId}
-      action={finishReviewAction}
-      label="Concluir revisão (expurga o PDF)"
-      confirm="Concluir a revisão? O PDF temporário será descartado."
-      danger
+    <ConfirmAction
+      action={finishReviewAction.bind(null, importId)}
+      trigger="Concluir revisão"
+      triggerClassName="btn btn-primary"
+      title="Concluir a revisão?"
+      description={
+        <p>
+          O PDF temporário será descartado. As questões revisadas passam a poder
+          compor provas.
+        </p>
+      }
+      confirmLabel="Concluir revisão"
     />
   );
 }
