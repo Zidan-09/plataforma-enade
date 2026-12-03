@@ -1,8 +1,11 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { getUserForEdit } from "@/modules/identity/infrastructure/user-repository";
+import { PageHeader } from "../../../../_components/ui";
 import { ToggleActiveButton, UpdateStudentForm } from "../forms";
+
+export const metadata: Metadata = { title: "Editar aluno" };
 
 export default async function StudentDetailPage({
   params,
@@ -23,24 +26,20 @@ export default async function StudentDetailPage({
   }
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>{student.name}</h1>
-          <p className="lead">
-            {student.email} ·{" "}
-            <span className={`badge ${student.active ? "badge-completed" : "badge-failed"}`}>
-              {student.active ? "Ativo" : "Inativo"}
-            </span>
-          </p>
-        </div>
-        <div className="actions-row">
-          <ToggleActiveButton studentId={student.id} active={student.active} name={student.name} />
-          <Link className="btn btn-secondary" href="/admin/students">
-            Voltar à lista
-          </Link>
-        </div>
-      </div>
-      <section className="card" aria-label="Editar aluno">
+      <PageHeader
+        title={student.name}
+        description={`${student.email} · ${student.active ? "Ativo" : "Inativo"}`}
+        breadcrumb={[
+          { label: "Início", href: "/admin" },
+          { label: "Alunos", href: "/admin/students" },
+          { label: student.name },
+        ]}
+        actions={<ToggleActiveButton studentId={student.id} active={student.active} name={student.name} />}
+      />
+      <section className="card" aria-labelledby="edit-student-title">
+        <h2 className="section-title mb-14" id="edit-student-title">
+          Dados do aluno
+        </h2>
         <UpdateStudentForm studentId={student.id} initialName={student.name} />
       </section>
     </>

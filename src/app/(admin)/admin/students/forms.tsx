@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState } from "react";
+import { ConfirmAction } from "../../../_components/action-controls";
 import {
   createStudentAction,
   setStudentActiveAction,
@@ -13,25 +14,68 @@ const initialState: StudentActionState = { error: null, ok: false };
 export function CreateStudentForm() {
   const [state, formAction, pending] = useActionState(createStudentAction, initialState);
   return (
-    <form action={formAction}>
-      <h2>Cadastrar aluno</h2>
-      <label className="field">
-        <span>Nome</span>
-        <input name="name" required minLength={2} maxLength={100} autoComplete="off" />
+    <form action={formAction} aria-labelledby="create-student-title">
+      <h2 className="section-title mb-14" id="create-student-title">
+        Cadastrar aluno
+      </h2>
+      <label className="field" htmlFor="student-name">
+        <span className="field-required">Nome</span>
+        <input
+          id="student-name"
+          name="name"
+          type="text"
+          required
+          minLength={2}
+          maxLength={100}
+          autoComplete="off"
+          placeholder="Nome completo"
+        />
       </label>
-      <label className="field">
-        <span>E-mail</span>
-        <input name="email" type="email" required autoComplete="off" />
+      <label className="field" htmlFor="student-email">
+        <span className="field-required">E-mail</span>
+        <input
+          id="student-email"
+          name="email"
+          type="email"
+          required
+          autoComplete="off"
+          placeholder="aluno@exemplo.edu.br"
+        />
       </label>
-      <label className="field">
-        <span>Senha inicial (mín. 8 caracteres)</span>
-        <input name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" />
+      <label className="field" htmlFor="student-password">
+        <span className="field-required">Senha inicial (mín. 8 caracteres)</span>
+        <input
+          id="student-password"
+          name="password"
+          type="password"
+          required
+          minLength={8}
+          maxLength={128}
+          autoComplete="new-password"
+          placeholder="Repasse ao aluno fora do sistema"
+        />
       </label>
-      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status" className="status-ok">Aluno cadastrado.</p> : null}
-      <button className="btn btn-primary" type="submit" disabled={pending}>
-        {pending ? "Cadastrando…" : "Cadastrar aluno"}
-      </button>
+      {state.error ? (
+        <p role="alert" className="alert form-feedback">
+          {state.error}
+        </p>
+      ) : null}
+      {state.ok ? (
+        <p role="status" className="status-ok form-feedback">
+          Aluno cadastrado.
+        </p>
+      ) : null}
+      <div className="form-actions">
+        <button className="btn btn-primary" type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? (
+            <>
+              <span className="spinner" aria-hidden="true" /> Cadastrando…
+            </>
+          ) : (
+            "Cadastrar aluno"
+          )}
+        </button>
+      </div>
     </form>
   );
 }
@@ -49,23 +93,63 @@ export function UpdateStudentForm({
   );
   return (
     <form action={formAction}>
-      <label className="field">
-        <span>Nome</span>
-        <input name="name" required minLength={2} maxLength={100} defaultValue={initialName} autoComplete="off" />
+      <label className="field" htmlFor="edit-student-name">
+        <span className="field-required">Nome</span>
+        <input
+          id="edit-student-name"
+          name="name"
+          type="text"
+          required
+          minLength={2}
+          maxLength={100}
+          defaultValue={initialName}
+          autoComplete="off"
+        />
       </label>
-      <label className="field">
-        <span>Nova senha (em branco mantém a atual)</span>
-        <input name="password" type="password" minLength={8} maxLength={128} autoComplete="new-password" />
+      <label className="field" htmlFor="edit-student-password">
+        <span>Nova senha</span>
+        <input
+          id="edit-student-password"
+          name="password"
+          type="password"
+          minLength={8}
+          maxLength={128}
+          autoComplete="new-password"
+          aria-describedby="edit-student-password-hint"
+        />
+        <span className="hint" id="edit-student-password-hint">
+          Deixe em branco para manter a senha atual.
+        </span>
       </label>
-      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status" className="status-ok">Salvo.</p> : null}
-      <button className="btn btn-secondary" type="submit" disabled={pending}>
-        Salvar alterações
-      </button>
+      {state.error ? (
+        <p role="alert" className="alert form-feedback">
+          {state.error}
+        </p>
+      ) : null}
+      {state.ok ? (
+        <p role="status" className="status-ok form-feedback">
+          Alterações salvas.
+        </p>
+      ) : null}
+      <div className="form-actions">
+        <button className="btn btn-primary" type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? (
+            <>
+              <span className="spinner" aria-hidden="true" /> Salvando…
+            </>
+          ) : (
+            "Salvar alterações"
+          )}
+        </button>
+      </div>
     </form>
   );
 }
 
+/**
+ * Ativa ou desativa o acesso do aluno. Desativar revoga sessões e exige
+ * confirmação; ativar é reversível e segue o mesmo fluxo para consistência.
+ */
 export function ToggleActiveButton({
   studentId,
   active,
@@ -75,55 +159,26 @@ export function ToggleActiveButton({
   active: boolean;
   name: string;
 }) {
-  const [state, formAction, pending] = useActionState(
-    setStudentActiveAction.bind(null, studentId, !active),
-    initialState,
-  );
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (state.ok) dialogRef.current?.close();
-  }, [state.ok]);
-
+  const verb = active ? "Desativar" : "Ativar";
   return (
-    <>
-      <button
-        className={`btn btn-sm q-delete ${active ? "btn-secondary" : "btn-primary"}`}
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        aria-label={`${active ? "Desativar" : "Ativar"} aluno ${name}`}
-        title={active ? "Desativar aluno" : "Ativar aluno"}
-      >
-        {active ? "Desativar" : "Ativar"}
-      </button>
-      <dialog ref={dialogRef} className="modal" aria-labelledby="toggle-student-title">
-        <form action={formAction}>
-          <h2 id="toggle-student-title">
-            {active ? "Desativar" : "Ativar"} {name}?
-          </h2>
-          {active ? (
-            <p>
-              O aluno <strong>perde o acesso imediatamente</strong> (sessões
-              revogadas; novo login negado). Tentativas e histórico são
-              preservados.
-            </p>
-          ) : (
-            <p>O aluno volta a poder entrar na plataforma.</p>
-          )}
-          {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
-          <div className="actions-row">
-            <button className={`btn ${active ? "btn-danger" : "btn-primary"}`} type="submit" disabled={pending}>
-              {pending ? "Aguarde…" : active ? "Desativar" : "Ativar"}
-            </button>
-            <button
-              className="btn btn-secondary"
-              type="button"
-              onClick={() => dialogRef.current?.close()}
-            >
-              Cancelar
-            </button>
-          </div>
-        </form>
-      </dialog>
-    </>
+    <ConfirmAction
+      action={setStudentActiveAction.bind(null, studentId, !active)}
+      trigger={verb}
+      triggerClassName={`btn btn-sm ${active ? "btn-ghost-danger" : "btn-secondary"}`}
+      triggerAriaLabel={`${verb} aluno ${name}`}
+      title={`${verb} ${name}?`}
+      description={
+        active ? (
+          <p>
+            O aluno <strong>perde o acesso imediatamente</strong> (sessões revogadas;
+            novo login negado). Tentativas e histórico são preservados.
+          </p>
+        ) : (
+          <p>O aluno volta a poder entrar na plataforma.</p>
+        )
+      }
+      confirmLabel={`${verb} aluno`}
+      tone={active ? "danger" : "primary"}
+    />
   );
 }
