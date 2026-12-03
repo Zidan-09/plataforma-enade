@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { ActionForm, ConfirmAction } from "../../../../_components/action-controls";
+import { DisclosureOptions } from "../../../../_components/disclosure-options";
 import {
   publishExamAction,
   returnExamAction,
@@ -12,69 +14,63 @@ import {
 
 const initialState: ExamActionState = { error: null, ok: false };
 
-function StatusButton({
-  examId,
-  action,
-  label,
-  confirm,
-  danger,
-}: {
-  examId: string;
-  action: (examId: string, prev: ExamActionState) => Promise<ExamActionState>;
-  label: string;
-  confirm?: string;
-  danger?: boolean;
-}) {
-  const [state, formAction, pending] = useActionState(action.bind(null, examId), initialState);
-  return (
-    <form
-      action={formAction}
-      onSubmit={
-        confirm
-          ? (e) => {
-              if (!window.confirm(confirm)) e.preventDefault();
-            }
-          : undefined
-      }
-    >
-      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status" className="status-ok">Concluído.</p> : null}
-      <button className={`btn btn-sm ${danger ? "btn-danger" : "btn-primary"}`} type="submit" disabled={pending}>
-        {label}
-      </button>
-    </form>
-  );
-}
-
+/**
+ * Transições de status. Publicar é a ação principal de REVIEW; devolver
+ * para rascunho é secundária. Retirar de disponibilidade exige confirmação.
+ */
 export function ExamStatusButtons({ examId, status }: { examId: string; status: string }) {
   return (
     <>
       {status === "DRAFT" ? (
-        <StatusButton examId={examId} action={submitExamAction} label="Enviar para revisão" />
+        <ActionForm
+          action={submitExamAction.bind(null, examId)}
+          label="Enviar para revisão"
+          size="md"
+          tone="primary"
+        />
       ) : null}
       {status === "REVIEW" ? (
         <>
-          <StatusButton examId={examId} action={publishExamAction} label="Publicar prova" />
-          <StatusButton examId={examId} action={returnExamAction} label="Devolver para rascunho" />
+          <ActionForm
+            action={publishExamAction.bind(null, examId)}
+            label="Publicar prova"
+            pendingLabel="Publicando…"
+            successMessage="Prova publicada."
+            tone="primary"
+          />
+          <ActionForm
+            action={returnExamAction.bind(null, examId)}
+            label="Devolver para rascunho"
+            tone="secondary"
+          />
         </>
       ) : null}
       {status === "PUBLISHED" ? (
-        <StatusButton
-          examId={examId}
-          action={unpublishExamAction}
-          label="Retirar de disponibilidade"
-          confirm="Retirar a prova de disponibilidade?"
-          danger
+        <ConfirmAction
+          action={unpublishExamAction.bind(null, examId)}
+          trigger="Retirar de disponibilidade"
+          triggerClassName="btn btn-ghost-danger"
+          title="Retirar a prova de disponibilidade?"
+          description={
+            <p>
+              Os alunos deixam de ver esta prova nas listagens e não poderão iniciá-la.
+              Para editar o conteúdo, a prova precisará voltar para rascunho.
+            </p>
+          }
+          confirmLabel="Retirar prova"
         />
       ) : null}
     </>
   );
 }
 
+/**
+ * Metadados de prova em rascunho ou revisão. Prova publicada não usa este
+ * formulário: exibe um resumo somente leitura (ver página de detalhe).
+ */
 export function ExamMetadataForm({
   examId,
   exam,
-  editable,
 }: {
   examId: string;
   exam: {
@@ -85,44 +81,54 @@ export function ExamMetadataForm({
     showAnswerKeyAfterSubmission: boolean;
     showPerformanceAfterSubmission: boolean;
   };
-  editable: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
     updateExamAction.bind(null, examId),
     initialState,
   );
-  if (!editable) return null;
   return (
     <form action={formAction}>
-      <label className="field">
-        <span>Título</span>
-        <input name="title" defaultValue={exam.title} required maxLength={200} />
+      <label className="field" htmlFor="meta-title">
+        <span className="field-required">Título</span>
+        <input id="meta-title" name="title" type="text" defaultValue={exam.title} required maxLength={200} />
       </label>
-      <label className="field">
-        <span>Ano</span>
-        <input name="year" type="number" defaultValue={exam.year} required min={1900} max={2100} />
+      <label className="field" htmlFor="meta-year">
+        <span className="field-required">Ano</span>
+        <input id="meta-year" name="year" type="number" defaultValue={exam.year} required min={1900} max={2100} />
       </label>
-      <label className="field">
-        <span>Curso</span>
-        <input name="course" defaultValue={exam.course} required maxLength={200} />
+      <label className="field" htmlFor="meta-course">
+        <span className="field-required">Curso</span>
+        <input id="meta-course" name="course" type="text" defaultValue={exam.course} required maxLength={200} />
       </label>
-      <label className="field">
+      <label className="field" htmlFor="meta-area">
         <span>Área</span>
-        <input name="area" defaultValue={exam.area ?? ""} maxLength={200} />
+        <input id="meta-area" name="area" type="text" defaultValue={exam.area ?? ""} maxLength={200} />
       </label>
-      <label className="check-row">
-        <input type="checkbox" name="showAnswerKey" defaultChecked={exam.showAnswerKeyAfterSubmission} />
-        Divulgar gabarito após finalização
-      </label>
-      <label className="check-row">
-        <input type="checkbox" name="showPerformance" defaultChecked={exam.showPerformanceAfterSubmission} />
-        Divulgar desempenho após finalização
-      </label>
-      {state.error ? <p role="alert" className="alert">{state.error}</p> : null}
-      {state.ok ? <p role="status" className="status-ok">Salvo.</p> : null}
-      <button className="btn btn-secondary" type="submit" disabled={pending}>
-        Salvar metadados
-      </button>
+      <DisclosureOptions
+        defaultShowAnswerKey={exam.showAnswerKeyAfterSubmission}
+        defaultShowPerformance={exam.showPerformanceAfterSubmission}
+      />
+      {state.error ? (
+        <p role="alert" className="alert form-feedback">
+          {state.error}
+        </p>
+      ) : null}
+      {state.ok ? (
+        <p role="status" className="status-ok form-feedback">
+          Metadados salvos.
+        </p>
+      ) : null}
+      <div className="form-actions">
+        <button className="btn btn-secondary" type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? (
+            <>
+              <span className="spinner" aria-hidden="true" /> Salvando…
+            </>
+          ) : (
+            "Salvar metadados"
+          )}
+        </button>
+      </div>
     </form>
   );
 }

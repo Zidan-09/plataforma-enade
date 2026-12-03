@@ -19,6 +19,7 @@ export type CreateExamDeps = {
     id: string;
     status: string;
     createdAt: Date;
+    originalFileName: string;
   } | null>;
   createExamFull: (input: {
     title: string;
@@ -84,6 +85,7 @@ export async function createExamFromSelection(
     }
     imports.push(imp);
   }
+  const importsById = new Map(imports.map((imp) => [imp.id, imp]));
   for (const row of rows) {
     if (row.ignoredReason) {
       throw new ExamError(EXAM_ERROR_CODES.NO_QUESTIONS, "seleção contém questão ignorada");
@@ -93,6 +95,16 @@ export async function createExamFromSelection(
     }
     if (!row.detectedStatement?.trim()) {
       throw new ExamError(EXAM_ERROR_CODES.EMPTY_STATEMENT, "enunciado não pode ser vazio");
+    }
+    const labels = toAlternatives(row.detectedAlternatives).map((a) => a.label);
+    const dup = labels.find((l, i) => labels.indexOf(l) !== i);
+    if (dup) {
+      const imp = importsById.get(row.importId);
+      const where = `questão ${row.detectedNumber ?? "?"}${imp ? ` (${imp.originalFileName})` : ""}`;
+      throw new ExamError(
+        EXAM_ERROR_CODES.INVALID_ALTERNATIVES,
+        `${where} tem alternativa repetida (${dup}): corrija na revisão`,
+      );
     }
   }
 

@@ -223,6 +223,33 @@ describe("PB07 exams integration (PostgreSQL real)", () => {
     ).rejects.toMatchObject({ code: "NO_QUESTIONS" });
   });
 
+  it("rejeita questão com rótulo duplicado apontando onde corrigir", async () => {
+    const { rows } = await seedImportWithKeyed("dup-label", [true], { createdAt: new Date("2024-01-01T00:00:00Z") });
+    await db.extractedQuestion.update({
+      where: { id: rows[0].id },
+      data: {
+        detectedAlternatives: [
+          { label: "A", content: "primeiro A (espúrio)" },
+          { label: "A", content: "segundo A" },
+          { label: "B", content: "b" },
+        ],
+      },
+    });
+    await expect(
+      createExamFromSelection(createDeps, session(), adminId, {
+        title: "T",
+        year: 2024,
+        course: "C",
+        showAnswerKeyAfterSubmission: false,
+        showPerformanceAfterSubmission: false,
+        extractedIds: [rows[0].id],
+      }),
+    ).rejects.toMatchObject({
+      code: "INVALID_ALTERNATIVES",
+      message: expect.stringContaining("dup-label"),
+    });
+  });
+
   it("publicar 2x, editar publicada e STUDENT são bloqueados; retirar funciona", async () => {
     const { rows } = await seedImportWithKeyed("regras", [true]);
     const created = await createExamFromSelection(

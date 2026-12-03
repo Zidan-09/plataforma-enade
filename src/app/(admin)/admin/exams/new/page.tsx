@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { listRecentImports } from "@/modules/pdf-processing/infrastructure/pdf-import-repository";
 import { listExtractedByImport } from "@/modules/pdf-processing/infrastructure/extracted-question-repository";
 import { CreateExamForm } from "./form";
+import { EmptyState, PageHeader } from "../../../../_components/ui";
+
+export const metadata: Metadata = { title: "Nova prova" };
 
 export default async function NewExamPage({
   searchParams,
@@ -25,30 +29,45 @@ export default async function NewExamPage({
     const completed = imports.filter((i) => i.status === "COMPLETED");
     return (
       <>
-        <div className="page-head">
-          <div>
-            <h1>Cadastrar prova</h1>
-            <p className="lead">
-              Marque um ou mais imports com revisão concluída. As questões
-              entram agrupadas por import.
-            </p>
-          </div>
-        </div>
+        <PageHeader
+          title="Cadastrar prova"
+          description="Marque um ou mais imports com revisão concluída. As questões entram agrupadas por import."
+          breadcrumb={[
+            { label: "Início", href: "/admin" },
+            { label: "Provas", href: "/admin/exams" },
+            { label: "Nova prova" },
+          ]}
+        />
         {completed.length === 0 ? (
-          <p className="empty">Nenhum import concluído.</p>
+          <EmptyState
+            icon="inbox"
+            title="Nenhum import concluído"
+            description="Conclua a revisão de ao menos uma importação antes de montar uma prova."
+            action={
+              <Link className="btn btn-secondary" href="/admin/imports">
+                Ir para importações
+              </Link>
+            }
+          />
         ) : (
-          <form method="GET">
-            <div className="stack">
-              {completed.map((imp) => (
-                <label className="check-row" key={imp.id}>
-                  <input type="checkbox" name="importId" value={imp.id} />
-                  <span>{imp.originalFileName}</span>
-                </label>
-              ))}
+          <form method="GET" aria-label="Escolher imports para a prova">
+            <fieldset className="field-group">
+              <legend>Imports com revisão concluída</legend>
+              <div className="stack">
+                {completed.map((imp) => (
+                  <label className="check-row" key={imp.id}>
+                    <input type="checkbox" name="importId" value={imp.id} />
+                    <span>{imp.originalFileName}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="form-actions">
+              <button className="btn btn-primary" type="submit">
+                Continuar com selecionados
+              </button>
+              <span className="hint">Selecione ao menos um import.</span>
             </div>
-            <button className="btn btn-primary" type="submit" style={{ marginTop: 12 }}>
-              Continuar com selecionados
-            </button>
           </form>
         )}
       </>
@@ -99,22 +118,33 @@ export default async function NewExamPage({
   const total = groups.reduce((n, g) => n + g.questions.length, 0);
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Cadastrar prova</h1>
-          <p className="lead">
-            Somente questões revisadas e com gabarito entram na prova.
-            Desmarque as que devem ficar de fora.
-          </p>
-        </div>
-        <Link className="btn btn-secondary" href="/admin/exams/new">
-          Trocar imports
-        </Link>
-      </div>
+      <PageHeader
+        title="Cadastrar prova"
+        description="Somente questões revisadas e com gabarito entram na prova. Desmarque as que devem ficar de fora."
+        breadcrumb={[
+          { label: "Início", href: "/admin" },
+          { label: "Provas", href: "/admin/exams" },
+          { label: "Nova prova" },
+        ]}
+        actions={
+          <Link className="btn btn-secondary" href="/admin/exams/new">
+            Trocar imports
+          </Link>
+        }
+      />
       {total === 0 ? (
-        <p className="empty">Nenhuma questão com gabarito nestes imports.</p>
+        <EmptyState
+          icon="search"
+          title="Nenhuma questão com gabarito nestes imports"
+          description="Volte e escolha outros imports com revisão concluída."
+          action={
+            <Link className="btn btn-secondary" href="/admin/exams/new">
+              Trocar imports
+            </Link>
+          }
+        />
       ) : (
-        <section className="card">
+        <section className="card" aria-label="Dados e questões da nova prova">
           <CreateExamForm groups={groups} />
         </section>
       )}
