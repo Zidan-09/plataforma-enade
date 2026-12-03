@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { getCurrentSession } from "@/modules/identity/presentation/get-session";
 import { getAttemptView } from "@/modules/assessments/application/queries/get-attempt-view";
 import {
@@ -7,7 +8,10 @@ import {
   listAttemptAnswers,
 } from "@/modules/assessments/infrastructure/attempt-repository";
 import { loadExamSnapshotForStudent } from "@/modules/exams/infrastructure/exam-repository";
+import { PageHeader } from "@/app/_components/ui";
 import { AnswerForm, SubmitButton } from "../../answer-forms";
+
+export const metadata: Metadata = { title: "Questão" };
 
 async function resolveAttempt(examId: string, studentId: string) {
   const { prisma } = await import("@/shared/infrastructure/db");
@@ -48,31 +52,39 @@ export default async function QuestionPage({
   if (!question) {
     notFound();
   }
-  const nextPosition = position < view.total ? position + 1 : position;
+  const nextPosition = position < view.total ? position + 1 : 0;
+  const previousPosition = position > 1 ? position - 1 : 0;
+  const pct = view.total === 0 ? 0 : Math.round((view.answeredCount / view.total) * 100);
+  const answered = question.selectedAlternativeId !== null;
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>
-            Questão {question.position} de {view.total}
-          </h1>
-          <p className="lead">{view.examTitle}</p>
-        </div>
-        <div className="actions-row">
-          {position > 1 ? (
-            <Link className="btn btn-secondary btn-sm" href={`/student/exams/${examId}/q/${position - 1}`}>
-              ← Anterior
-            </Link>
-          ) : null}
-          {position < view.total ? (
-            <Link className="btn btn-secondary btn-sm" href={`/student/exams/${examId}/q/${position + 1}`}>
-              Próxima →
-            </Link>
-          ) : null}
-        </div>
+      <PageHeader
+        title={`Questão ${question.position} de ${view.total}`}
+        description={view.examTitle}
+        breadcrumb={[
+          { label: "Provas disponíveis", href: "/student" },
+          { label: view.examTitle, href: `/student/exams/${examId}` },
+          { label: `Questão ${question.position}` },
+        ]}
+      />
+      <div className="progress-meta" aria-hidden="true">
+        <span>
+          <strong>{view.answeredCount}/{view.total}</strong> respondidas
+        </span>
+        <span>{pct}%</span>
       </div>
-      <nav className="card" aria-label="Questões">
+      <div
+        className="progress"
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`${view.answeredCount} de ${view.total} questões respondidas`}
+      >
+        <div style={{ width: `${pct}%` }} />
+      </div>
+      <nav className="card question-nav-card" aria-label="Questões da prova">
         <ol className="pills">
           {view.questions.map((q) => (
             <li
@@ -81,7 +93,7 @@ export default async function QuestionPage({
             >
               <Link
                 href={`/student/exams/${examId}/q/${q.position}`}
-                aria-label={`Questão ${q.position}${q.selectedAlternativeId ? " (respondida)" : ""}`}
+                aria-label={`Questão ${q.position}${q.selectedAlternativeId ? " (respondida)" : ""}${q.position === position ? " (atual)" : ""}`}
                 aria-current={q.position === position ? "page" : undefined}
               >
                 {q.position}
@@ -90,13 +102,22 @@ export default async function QuestionPage({
           ))}
         </ol>
       </nav>
-      <article className="q-card">
+      <article className="q-card" aria-labelledby="question-title">
+        <div className="meta-row">
+          <span className={`badge ${answered ? "badge-completed" : "badge-pending"}`}>
+            {answered ? "Respondida" : "Sem resposta"}
+          </span>
+        </div>
+        <h2 id="question-title" className="visually-hidden">
+          Enunciado da questão {question.position}
+        </h2>
         <p className="q-statement">{question.statement}</p>
         <AnswerForm
           attemptId={view.attemptId}
           examQuestionId={question.examQuestionId}
           examId={examId}
           nextPosition={nextPosition}
+          previousPosition={previousPosition}
           alternatives={question.alternatives}
           selected={question.selectedAlternativeId}
         />

@@ -21,17 +21,19 @@ import {
   alternativeBelongsToSnapshot,
   findExamQuestionById,
 } from "@/modules/exams/infrastructure/exam-repository";
+import { attemptErrorMessage } from "@/modules/assessments/presentation/attempt-messages";
 
 export type AnswerActionState = { error: string | null; ok: boolean };
 
 function toMessage(err: unknown): string {
-  if (err instanceof AttemptError) return err.message;
+  if (err instanceof AttemptError) return attemptErrorMessage(err);
   if (err instanceof AuthError) return "Sessão inválida. Entre novamente.";
   return "Falha temporária. Tente novamente.";
 }
 
 /**
- * RF09/RN04: salva a resposta da questão atual e avança.
+ * RF09/RN04: salva a resposta da questão atual e avança. nextPosition 0
+ * indica a última questão: volta ao resumo para finalizar.
  */
 export async function saveAnswerAction(
   attemptId: string,
@@ -67,7 +69,11 @@ export async function saveAnswerAction(
     return { error: toMessage(err), ok: false };
   }
   revalidatePath(`/student/exams/${examId}`);
-  redirect(`/student/exams/${examId}/q/${Math.max(nextPosition, 1)}`);
+  redirect(
+    nextPosition > 0
+      ? `/student/exams/${examId}/q/${nextPosition}`
+      : `/student/exams/${examId}`,
+  );
 }
 
 /**
